@@ -16,7 +16,7 @@ const AuthContext = createContext();
 
 async function syncUserToFirebase(firebaseUser, providerOverride = null, nameOverride = '') {
   if (!firebaseUser?.uid) return;
-  const providerId = providerOverride || firebaseUser.providerData?.[0]?.providerId || 'email';
+  const providerId = providerOverride || firebaseUser.providerData?.[0]?.providerId || 'password';
   const fallbackName = firebaseUser.email ? firebaseUser.email.split('@')[0] : 'NutriNest User';
   const displayName = nameOverride || firebaseUser.displayName || fallbackName;
 
@@ -68,7 +68,6 @@ export function AuthProvider({ children }) {
       }
       return cred;
     } catch (err) {
-      // If user does not exist yet, seamlessly create account & save to Firebase
       if (err.code === 'auth/user-not-found') {
         const defaultName = email.split('@')[0] || 'NutriNest User';
         const cred = await createUserWithEmailAndPassword(auth, email, password);

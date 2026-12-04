@@ -9,8 +9,8 @@ export default function AuthModal() {
     authMode, 
     setAuthMode, 
     loginWithEmail, 
-    registerWithEmail, 
-    loginWithGoogle 
+    registerWithEmail,
+    loginWithGoogle
   } = useAuth();
 
   const [email, setEmail] = useState('');

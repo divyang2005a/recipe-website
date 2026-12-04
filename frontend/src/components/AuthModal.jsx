@@ -69,7 +69,10 @@ export default function AuthModal() {
         closeAuthModal();
       }, 600);
     } catch (err) {
-      if (err.code !== 'auth/popup-closed-by-user') {
+      if (err.code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setError(`Domain "${host}" is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`);
+      } else if (err.code !== 'auth/popup-closed-by-user') {
         setError(err.message || 'Google Sign-In failed');
       }
     } finally {

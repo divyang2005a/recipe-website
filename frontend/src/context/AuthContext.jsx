@@ -3,6 +3,8 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged,
   updateProfile
@@ -36,6 +38,14 @@ export function AuthProvider({ children }) {
   const syncedUidRef = useRef(null);
 
   useEffect(() => {
+    getRedirectResult(auth)
+      .then((cred) => {
+        if (cred?.user) {
+          syncUserToFirebase(cred.user, 'google.com').catch(() => {});
+        }
+      })
+      .catch(() => {});
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
@@ -85,11 +95,19 @@ export function AuthProvider({ children }) {
   };
 
   const loginWithGoogle = async () => {
-    const cred = await signInWithPopup(auth, googleProvider);
-    if (cred?.user) {
-      await syncUserToFirebase(cred.user, 'google.com');
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (cred?.user) {
+        await syncUserToFirebase(cred.user, 'google.com');
+      }
+      return cred;
+    } catch (err) {
+      if (err.code === 'auth/popup-blocked') {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      }
+      throw err;
     }
-    return cred;
   };
 
   const logout = async () => {

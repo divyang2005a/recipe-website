@@ -1,0 +1,28 @@
+{
+  "name": "zaika-recipe-website",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AI-Powered Recipe Website with React, TypeScript/JavaScript, Tailwind CSS, OpenAI GPT-4o, and Interactive Cooking Assistant",
+  "scripts": {
+    "server": "node server/index.js",
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "preview": "cd frontend && npm run preview",
+    "start": "node server/index.js"
+  },
+  "keywords": [
+    "recipe",
+    "react",
+    "tailwindcss",
+    "ai-recipe",
+    "openai",
+    "gpt-4o",
+    "cooking-assistant"
+  ],
+  "author": "Divyang",
+  "license": "ISC",
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "react-router-dom": "^7.18.6"
+  }
+}

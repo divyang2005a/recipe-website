@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // User Profiles & Preferences (User isolated security)
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      // Sub-collections: preferences, fitness, nutrition, mealPlans, favorites, history
+      match /{subcollection}/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+    
+    // Legacy profiles collection (backward compatibility with strict user isolation)
+    match /profiles/{userId} {
+      allow read, write: if request.auth != null && (request.auth.uid == userId || userId == 'guest_user');
+    }
+    
+    // Public Recipes catalog (readable by everyone, writeable by authenticated users)
+    match /recipes/{recipeId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+      
+      match /reviews/{reviewId} {
+        allow read: if true;
+        allow create: if request.auth != null;
+        allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+      }
+    }
+    
+    // User favorites and temporary user data
+    match /user_data/{docId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Community Recipe Posts (public read, authenticated write/update, owner delete)
+    match /community_posts/{postId} {
+      allow read: if true;
+      allow create, update: if request.auth != null;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.authorUid;
+    }
+  }
+}
+

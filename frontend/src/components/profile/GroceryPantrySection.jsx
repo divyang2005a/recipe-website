@@ -128,7 +128,7 @@ export default function GroceryPantrySection({ ctx }) {
                       const totalSpent = groceryItems.filter(i => i.checked).reduce((acc, i) => acc + (Number(i.price) || 0), 0);
                       const remaining = Math.max(0, (budgetConfig.weeklyBudget || 2500) - totalSpent);
                       return (
-                        <div className="p-3 rounded-xl border grid grid-cols-3 gap-2 text-center text-[11px] workout-glass-soft">
+                        <div className="p-3 rounded-xl border grid grid-cols-1 xs:grid-cols-3 gap-2 text-center text-[11px] workout-glass-soft">
                           <div>
                             <span className="text-[#1A3544] dark:text-[#C2D4D3] block font-mono text-[9px]">Weekly Budget</span>
                             <input
@@ -314,7 +314,7 @@ export default function GroceryPantrySection({ ctx }) {
                     <Sparkles className="w-4 h-4 text-amber-500" />
                     <span>Recipes You Can Cook With Your Pantry (Allergy & Diet Safe)</span>
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-3">
                     {groceryPantryService.suggestRecipesFromPantry(recipes, pantryItems, personalizationEngine, {
                       selectedAllergies,
                       selectedDislikes,

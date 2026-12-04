@@ -555,11 +555,7 @@ export default function Navbar({ onOpenSidebar }) {
             {/* STREAK POPOVER */}
             {streakOpen && (
               <div
-                className="absolute right-0 mt-3 w-80 max-w-[calc(100vw-2rem)] p-4 rounded-xl border shadow-xl z-[100] bg-[#092433] border-[#EAA52C]/30 text-[#EDF3F3] animate-fade-in"
-                style={{
-                  width: '320px',
-                  maxWidth: 'calc(100vw - 24px)',
-                }}
+                className="fixed left-3 right-3 top-16 sm:top-auto sm:left-auto sm:absolute sm:right-0 sm:mt-3 sm:w-80 p-4 rounded-xl border shadow-xl z-[100] bg-[#092433] border-[#EAA52C]/30 text-[#EDF3F3] animate-fade-in"
               >
                 {/* Header */}
                 <div className="flex items-center justify-between pb-3 border-b border-[#C2D4D3]/15">

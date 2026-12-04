@@ -1192,9 +1192,9 @@ export default function ProfilePage() {
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 xs:grid-cols-3 gap-3 sm:gap-4 shrink-0">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 w-full lg:w-auto shrink-0">
                       {hero.stats.map((st) => (
-                        <div key={st.label} className="workout-glass-soft rounded-2xl border px-4 py-4 sm:px-5 sm:py-4 text-left min-w-[125px]">
+                        <div key={st.label} className="workout-glass-soft rounded-2xl border px-4 py-4 sm:px-5 sm:py-4 text-left min-w-0">
                           <p className="text-[11px] font-bold uppercase tracking-wider truncate" style={{ color: colors.secondaryText }}>
                             {st.label}
                           </p>

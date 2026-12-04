@@ -84,14 +84,14 @@ export default function CategoryFilter() {
         </div>
 
         {/* Dietary Filters */}
-        <div className="flex items-center justify-center sm:justify-start gap-1 p-1 rounded-2xl border shadow-sm shrink-0 self-start sm:self-auto w-full sm:w-auto bg-white/65 dark:bg-[#092433]/65 backdrop-blur-md border-white/50 dark:border-[#C2D4D3]/15">
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1 p-1 rounded-2xl border shadow-sm shrink-0 self-start sm:self-auto w-full sm:w-auto bg-white/65 dark:bg-[#092433]/65 backdrop-blur-md border-white/50 dark:border-[#C2D4D3]/15">
           {DIETARY_OPTIONS.map((opt) => {
             const isActive = selectedDietary === opt.id;
             return (
               <button
                 key={opt.id}
                 onClick={() => setSelectedDietary(opt.id)}
-                className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all active:scale-95 ${
+                className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all active:scale-95 ${
                   isActive
                     ? 'bg-white dark:bg-[#2E1B12] text-[#041A26] dark:text-white shadow-sm font-semibold border border-[#C2D4D3] dark:border-[#7B9DA5]'
                     : 'text-[#274A59] dark:text-[#C2D4D3] hover:text-[#041A26] dark:hover:text-[#EDF3F3]'

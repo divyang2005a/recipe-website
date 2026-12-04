@@ -30,33 +30,35 @@ export default function ProfileCompletionBanner() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3">
         <div className="relative overflow-hidden rounded-xl sm:rounded-2xl border border-[#C2D4D3] dark:border-[#7B9DA5] bg-[#C2D4D3] dark:bg-[#092433] text-[#041A26] dark:text-white shadow-sm">
           
-          <div className="relative flex items-center gap-2 sm:gap-4 px-3 sm:px-4 py-2.5 sm:py-3 pr-8 sm:pr-10">
-            {/* Icon */}
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white dark:bg-[#2E1B12] border border-[#C2D4D3] dark:border-[#7B9DA5] flex items-center justify-center shrink-0">
-              <Sparkles className="w-4 h-4 text-[#7B9DA5] dark:text-[#EAA52C]" />
-            </div>
+          <div className="relative flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-3 pr-9 sm:pr-10">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              {/* Icon */}
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white dark:bg-[#2E1B12] border border-[#C2D4D3] dark:border-[#7B9DA5] flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4 text-[#041A26] dark:text-[#EAA52C]" />
+              </div>
 
-            {/* Text */}
-            <div className="flex-grow min-w-0">
-              <p className="text-xs sm:text-sm font-semibold leading-tight truncate">
-                Complete your Food Profile for personalized recipes
-              </p>
-              <p className="text-[10px] sm:text-xs text-[#274A59] dark:text-[#C2D4D3] mt-0.5 leading-tight">
-                <span className="font-semibold text-[#7B9DA5] dark:text-[#EAA52C]">{missingFields.length} left:</span>{' '}
-                <span className="truncate">{missingFields.join(' · ')}</span>
-              </p>
+              {/* Text */}
+              <div className="flex-1 min-w-0">
+                <p className="text-xs sm:text-sm font-semibold leading-tight truncate">
+                  Complete your Food Profile for personalized recipes
+                </p>
+                <p className="text-[11px] sm:text-xs text-[#274A59] dark:text-[#C2D4D3] mt-0.5 leading-tight truncate">
+                  <span className="font-semibold text-[#041A26] dark:text-[#EAA52C]">{missingFields.length} left:</span>{' '}
+                  {missingFields.join(' · ')}
+                </p>
+              </div>
             </div>
 
             {/* Progress ring + CTA */}
-            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-              <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-white dark:bg-[#041A26] border border-[#C2D4D3] dark:border-[#7B9DA5] text-[#7B9DA5] dark:text-[#EAA52C]">
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0 pl-10 sm:pl-0">
+              <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-white dark:bg-[#041A26] border border-[#C2D4D3] dark:border-[#7B9DA5] text-[#041A26] dark:text-[#EAA52C]">
                 {profileCompletion}%
               </span>
 
               {/* CTA button */}
               <button
                 onClick={() => { openProfileModal(); setDismissed(true); }}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-white font-semibold text-xs shadow-sm whitespace-nowrap bg-[#EAA52C] hover:bg-[#7B9DA5] dark:bg-[#EAA52C] dark:hover:bg-[#EAA52C] transition-colors"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-[#041A26] font-bold text-xs shadow-sm whitespace-nowrap bg-[#EAA52C] hover:bg-[#7B9DA5] transition-colors"
               >
                 <span>Fill Now</span>
                 <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />

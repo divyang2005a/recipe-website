@@ -303,10 +303,10 @@ export default function Navbar({ onOpenSidebar }) {
   return (
     <header className="sticky top-0 z-40 w-full bg-[#041A26]/90 backdrop-blur-2xl backdrop-saturate-150 border-b border-[#7B9DA5]/30 text-white shadow-[0_8px_32px_rgba(4,26,38,0.45)] transition-colors duration-200">
 
-      <div className="max-w-7xl mx-auto px-3 xs:px-4 sm:px-6 lg:px-8 h-14 xs:h-16 flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 xs:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
 
         {/* LEFT: Mobile Menu and Brand */}
-        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
 
           {onOpenSidebar && (
             <button
@@ -326,12 +326,12 @@ export default function Navbar({ onOpenSidebar }) {
             onClick={navigateToHome}
             title="Go to Home Recipes"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EAA52C] flex items-center justify-center text-[#041A26] shadow-sm shrink-0">
+            <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-[#EAA52C] flex items-center justify-center text-[#041A26] shadow-sm shrink-0">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
             </div>
 
             <div className="min-w-0">
-              <span className="font-serif text-base sm:text-lg font-bold tracking-tight text-white block leading-none">
+              <span className="font-serif text-sm xs:text-base sm:text-lg font-bold tracking-tight text-white block leading-none">
                 Nutri<span className="text-[#EAA52C]">Nest</span>
               </span>
 

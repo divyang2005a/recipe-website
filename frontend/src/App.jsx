@@ -51,7 +51,7 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#EDF3F3] dark:bg-[#041A26] text-[#041A26] dark:text-white transition-colors duration-200">
+    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#EDF3F3] dark:bg-[#041A26] text-[#041A26] dark:text-white transition-colors duration-200">
       
       {/* Mobile Navigation Drawer */}
       <Sidebar mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} />

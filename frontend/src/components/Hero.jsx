@@ -204,20 +204,20 @@ export default function Hero() {
           </div>
 
           {/* Feature pillars */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-7 gap-y-5 lg:justify-start lg:gap-x-9">
+          <div className="mt-8 sm:mt-10 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-7 sm:gap-y-5 lg:justify-start lg:gap-x-9">
 
             {pillars.map(({ icon: Icon, label, subLabel, onClick }) => (
               <button
                 key={label}
                 type="button"
                 onClick={onClick}
-                className="group flex items-center gap-3 text-left"
+                className="group flex flex-col sm:flex-row items-center gap-1.5 sm:gap-3 text-center sm:text-left"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#C2D4D3]/50 text-[#C2D4D3] transition-all duration-300 group-hover:border-[#E6B52F] group-hover:bg-[#E6B52F] group-hover:text-[#041A26]">
-                  <Icon className="h-[18px] w-[18px] stroke-[1.7]" />
+                <span className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full border border-[#C2D4D3]/50 text-[#C2D4D3] transition-all duration-300 group-hover:border-[#E6B52F] group-hover:bg-[#E6B52F] group-hover:text-[#041A26]">
+                  <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px] stroke-[1.7]" />
                 </span>
 
-                <span className="text-xs leading-[1.5] text-[#EDF3F3]/90">
+                <span className="text-[11px] sm:text-xs leading-tight sm:leading-[1.5] text-[#EDF3F3]/90">
                   <span className="block font-medium">{label}</span>
                   <span className="block">{subLabel}</span>
                 </span>
@@ -228,7 +228,7 @@ export default function Hero() {
         </div>
 
         {/* Slide indicators */}
-        <div className="absolute bottom-5 right-8 flex items-center gap-2 lg:bottom-8 lg:right-12">
+        <div className="absolute bottom-3 right-4 sm:bottom-5 sm:right-8 flex items-center gap-2 lg:bottom-8 lg:right-12">
           {HERO_DISHES.map((dish, idx) => (
             <button
               key={dish.query}

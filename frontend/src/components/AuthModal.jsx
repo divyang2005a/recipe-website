@@ -206,9 +206,9 @@ export default function AuthModal() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white transition-colors shadow-sm disabled:opacity-50 mt-2 bg-[#EAA52C] hover:bg-[#7B9DA5] dark:bg-[#EAA52C] dark:hover:bg-[#EAA52C]"
+            className="w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm text-[#041A26] transition-colors shadow-sm disabled:opacity-50 mt-2 bg-[#EAA52C] hover:bg-[#7B9DA5]"
           >
-            {loading ? 'Please wait...' : (isLogin ? 'Login' : 'Create Account')}
+            {loading ? 'Please wait...' : (isLogin ? 'Continue with Email' : 'Create Account')}
           </button>
         </form>
 

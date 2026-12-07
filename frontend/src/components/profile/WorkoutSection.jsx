@@ -929,10 +929,15 @@ export default function WorkoutSection({ ctx }) {
             <div className="rounded-2xl border p-5 sm:p-6 space-y-5" style={cardStyle}>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b pb-4" style={{ borderColor: colors.cardBorder }}>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.primary }}>
                       {activeDayObj.day}
                     </span>
+                    {activeDayObj.status === 'training' && (
+                      <span className="rounded-full border px-2.5 py-0.5 text-[10px] font-bold" style={softCardStyle}>
+                        {activeDayObj.exercises.length} exercises
+                      </span>
+                    )}
                     {workoutTracker?.inProgressDays?.[activeDayObj.day] && !completedDaysList.includes(activeDayObj.day) && (
                       <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: `${colors.primary}22`, color: colors.primary }}>
                         In Progress — Resume Session
@@ -941,6 +946,11 @@ export default function WorkoutSection({ ctx }) {
                   </div>
                   <h3 className="mt-1 text-xl font-extrabold">{activeDayObj.muscleGroup}</h3>
                   <p className="mt-1 text-xs" style={mutedText}>{activeDayObj.coachNote}</p>
+                  {activeDayObj.insufficientNotice && (
+                    <p className="mt-1.5 text-xs font-semibold" style={{ color: '#EAA52C' }}>
+                      {activeDayObj.insufficientNotice}
+                    </p>
+                  )}
                 </div>
 
                 {activeDayObj.status === 'training' && (

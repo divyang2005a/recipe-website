@@ -921,40 +921,173 @@ const SPLIT_TEMPLATES = {
   }
 };
 
+const LEVEL_EXERCISE_LIMITS = {
+  Beginner: { min: 3, max: 6 },
+  Intermediate: { min: 6, max: 7 },
+  Advanced: { min: 7, max: 8 }
+};
+
+const getExerciseCountBounds = (experienceLevel = 'Beginner') => {
+  if (experienceLevel === 'Advanced') return LEVEL_EXERCISE_LIMITS.Advanced;
+  if (experienceLevel === 'Intermediate') return LEVEL_EXERCISE_LIMITS.Intermediate;
+  return LEVEL_EXERCISE_LIMITS.Beginner;
+};
+
+const getTargetExerciseCount = ({ experienceLevel = 'Beginner', sessionDuration = 60, gymSituation = 'regular', highSoreness = false }) => {
+  const effectiveLevel = gymSituation === 'new' ? 'Beginner' : experienceLevel;
+  const { min, max } = getExerciseCountBounds(effectiveLevel);
+
+  if (highSoreness) return min;
+
+  if (effectiveLevel === 'Beginner') {
+    if (gymSituation === 'new') {
+      return Math.min(max, Math.max(min, sessionDuration <= 40 ? 3 : 4));
+    }
+    const raw = sessionDuration <= 40 ? 3 : sessionDuration <= 55 ? 4 : sessionDuration <= 75 ? 5 : 6;
+    return Math.min(max, Math.max(min, raw));
+  }
+
+  if (effectiveLevel === 'Intermediate') {
+    return sessionDuration >= 60 ? max : min;
+  }
+
+  // Advanced (7–8)
+  return sessionDuration >= 60 ? max : min;
+};
+
+const SPLIT_COMPLEMENT_GROUPS = {
+  Push: ['Chest', 'Shoulders', 'Triceps'],
+  Pull: ['Back', 'Biceps', 'Forearms'],
+  Legs: ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Abs and Core'],
+  Upper: ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps'],
+  Lower: ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Abs and Core'],
+  Chest: ['Chest', 'Triceps', 'Shoulders', 'Abs and Core'],
+  Back: ['Back', 'Biceps', 'Forearms', 'Abs and Core'],
+  Shoulders: ['Shoulders', 'Triceps', 'Biceps', 'Abs and Core'],
+  Arms: ['Biceps', 'Triceps', 'Forearms', 'Abs and Core'],
+  Core: ['Abs and Core', 'Forearms', 'Glutes'],
+  Full: ['Chest', 'Back', 'Quads', 'Shoulders', 'Hamstrings', 'Glutes', 'Biceps', 'Triceps', 'Abs and Core']
+};
+
+const getComplementaryMuscleGroups = (dayLabel = '') => {
+  const l = dayLabel.toLowerCase();
+  if (l.includes('push')) return SPLIT_COMPLEMENT_GROUPS.Push;
+  if (l.includes('pull')) return SPLIT_COMPLEMENT_GROUPS.Pull;
+  if (l.includes('leg')) return SPLIT_COMPLEMENT_GROUPS.Legs;
+  if (l.includes('upper')) return SPLIT_COMPLEMENT_GROUPS.Upper;
+  if (l.includes('lower')) return SPLIT_COMPLEMENT_GROUPS.Lower;
+  if (l.includes('chest') && l.includes('back')) return ['Chest', 'Back', 'Abs and Core'];
+  if (l.includes('chest')) return SPLIT_COMPLEMENT_GROUPS.Chest;
+  if (l.includes('back')) return SPLIT_COMPLEMENT_GROUPS.Back;
+  if (l.includes('shoulder') && l.includes('arm')) return ['Shoulders', 'Biceps', 'Triceps', 'Forearms'];
+  if (l.includes('shoulder')) return SPLIT_COMPLEMENT_GROUPS.Shoulders;
+  if (l.includes('arm')) return SPLIT_COMPLEMENT_GROUPS.Arms;
+  if (l.includes('core') || l.includes('conditioning')) return SPLIT_COMPLEMENT_GROUPS.Core;
+  return SPLIT_COMPLEMENT_GROUPS.Full;
+};
+
 const MUSCLE_GROUP_EXERCISE_MAP = {
-  'Full Body A': ['Chest Press Machine', 'Lat Pulldown', 'Leg Press', 'Dumbbell Lateral Raises', 'Plank Hold'],
-  'Full Body B': ['Dumbbell Bench Press', 'Seated Cable Row', 'Goblet Squat', 'Seated or Lying Leg Curls', 'Cable Crunches'],
-  'Full Body C': ['Incline Dumbbell Press', 'Single-Arm Dumbbell Row', 'Dumbbell Hip Thrust', 'Machine Shoulder Press', 'Hammer Curls'],
-  'Full Body': ['Dumbbell Bench Press', 'Lat Pulldown', 'Leg Press', 'Dumbbell Shoulder Press', 'Plank Hold'],
-  'Full Body Conditioning': ['Goblet Squat', 'Assisted Pull-ups', 'Cable Chest Fly', 'Farmer Carry', 'Hanging / Captain Chair Knee Raises'],
-  'Upper Body': ['Dumbbell Bench Press', 'Lat Pulldown', 'Seated Cable Row', 'Machine Shoulder Press', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns'],
-  'Upper Body A': ['Barbell Bench Press', 'Lat Pulldown', 'Seated Cable Row', 'Dumbbell Shoulder Press', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns'],
-  'Upper Body B': ['Incline Dumbbell Press', 'Assisted Pull-ups', 'Single-Arm Dumbbell Row', 'Dumbbell Lateral Raises', 'Hammer Curls', 'Overhead Dumbbell Tricep Extension'],
-  'Lower Body': ['Leg Press', 'Seated or Lying Leg Curls', 'Dumbbell Hip Thrust', 'Standing Calf Raises', 'Plank Hold'],
-  'Lower Body A': ['Barbell Back Squat', 'Romanian Deadlift', 'Leg Extensions', 'Seated or Lying Leg Curls', 'Standing Calf Raises', 'Cable Crunches'],
-  'Lower Body B': ['Leg Press', 'Dumbbell Hip Thrust', 'Walking Dumbbell Lunges', 'Seated or Lying Leg Curls', 'Seated Calf Raises', 'Hanging / Captain Chair Knee Raises'],
-  'Push': ['Barbell Bench Press', 'Incline Dumbbell Press', 'Dumbbell Shoulder Press', 'Dumbbell Lateral Raises', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension'],
-  'Pull': ['Lat Pulldown', 'Seated Cable Row', 'Single-Arm Dumbbell Row', 'Cable Face Pulls', 'Dumbbell Bicep Curls', 'Hammer Curls'],
-  'Legs': ['Leg Press', 'Romanian Deadlift', 'Leg Extensions', 'Seated or Lying Leg Curls', 'Standing Calf Raises', 'Cable Crunches'],
-  'Upper Mix': ['Incline Dumbbell Press', 'Lat Pulldown', 'Dumbbell Lateral Raises', 'Cable Bicep Curls', 'Tricep Rope Pushdowns'],
-  'Chest & Triceps': ['Barbell Bench Press', 'Incline Dumbbell Press', 'Cable Chest Fly', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension'],
-  'Back & Biceps': ['Lat Pulldown', 'Seated Cable Row', 'Single-Arm Dumbbell Row', 'Dumbbell Bicep Curls', 'Hammer Curls'],
-  'Shoulders & Core': ['Dumbbell Shoulder Press', 'Dumbbell Lateral Raises', 'Cable Face Pulls', 'Cable Crunches', 'Plank Hold'],
-  'Chest': ['Barbell Bench Press', 'Incline Dumbbell Press', 'Chest Press Machine', 'Cable Chest Fly'],
-  'Back': ['Lat Pulldown', 'Seated Cable Row', 'Barbell Row', 'Single-Arm Dumbbell Row', 'Cable Face Pulls'],
-  'Shoulders': ['Dumbbell Shoulder Press', 'Machine Shoulder Press', 'Dumbbell Lateral Raises', 'Cable Face Pulls'],
-  'Arms & Core': ['Dumbbell Bicep Curls', 'Hammer Curls', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension', 'Farmer Carry', 'Cable Crunches'],
-  'Arms & Forearms': ['Cable Bicep Curls', 'Hammer Curls', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension', 'Dumbbell Wrist Curls', 'Farmer Carry'],
-  'Chest & Back': ['Barbell Bench Press', 'Lat Pulldown', 'Incline Dumbbell Press', 'Seated Cable Row', 'Cable Chest Fly'],
-  'Shoulders & Arms': ['Dumbbell Shoulder Press', 'Dumbbell Lateral Raises', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns', 'Hammer Curls', 'Overhead Dumbbell Tricep Extension'],
-  'Core & Conditioning': ['Farmer Carry', 'Cable Crunches', 'Plank Hold', 'Hanging / Captain Chair Knee Raises']
+  'Full Body A': ['Chest Press Machine', 'Lat Pulldown', 'Leg Press', 'Dumbbell Lateral Raises', 'Plank Hold', 'Seated or Lying Leg Curls', 'Tricep Rope Pushdowns', 'Dumbbell Bicep Curls'],
+  'Full Body B': ['Dumbbell Bench Press', 'Seated Cable Row', 'Goblet Squat', 'Seated or Lying Leg Curls', 'Cable Crunches', 'Machine Shoulder Press', 'Hammer Curls', 'Standing Calf Raises'],
+  'Full Body C': ['Incline Dumbbell Press', 'Single-Arm Dumbbell Row', 'Dumbbell Hip Thrust', 'Machine Shoulder Press', 'Hammer Curls', 'Leg Extensions', 'Tricep Rope Pushdowns', 'Plank Hold'],
+  'Full Body': ['Dumbbell Bench Press', 'Lat Pulldown', 'Leg Press', 'Dumbbell Shoulder Press', 'Plank Hold', 'Seated or Lying Leg Curls', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns'],
+  'Full Body Conditioning': ['Goblet Squat', 'Assisted Pull-ups', 'Cable Chest Fly', 'Farmer Carry', 'Hanging / Captain Chair Knee Raises', 'Dumbbell Lateral Raises', 'Dumbbell Hip Thrust', 'Plank Hold'],
+  'Upper Body': ['Dumbbell Bench Press', 'Lat Pulldown', 'Seated Cable Row', 'Machine Shoulder Press', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns', 'Cable Face Pulls', 'Cable Chest Fly'],
+  'Upper Body A': ['Barbell Bench Press', 'Lat Pulldown', 'Seated Cable Row', 'Dumbbell Shoulder Press', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns', 'Cable Face Pulls', 'Dumbbell Lateral Raises'],
+  'Upper Body B': ['Incline Dumbbell Press', 'Assisted Pull-ups', 'Single-Arm Dumbbell Row', 'Dumbbell Lateral Raises', 'Hammer Curls', 'Overhead Dumbbell Tricep Extension', 'Cable Chest Fly', 'Cable Face Pulls'],
+  'Lower Body': ['Leg Press', 'Seated or Lying Leg Curls', 'Dumbbell Hip Thrust', 'Standing Calf Raises', 'Plank Hold', 'Goblet Squat', 'Leg Extensions', 'Cable Crunches'],
+  'Lower Body A': ['Barbell Back Squat', 'Romanian Deadlift', 'Leg Extensions', 'Seated or Lying Leg Curls', 'Standing Calf Raises', 'Cable Crunches', 'Dumbbell Hip Thrust', 'Plank Hold'],
+  'Lower Body B': ['Leg Press', 'Dumbbell Hip Thrust', 'Walking Dumbbell Lunges', 'Seated or Lying Leg Curls', 'Seated Calf Raises', 'Hanging / Captain Chair Knee Raises', 'Leg Extensions', 'Goblet Squat'],
+  'Push': ['Barbell Bench Press', 'Incline Dumbbell Press', 'Cable Chest Fly', 'Dumbbell Shoulder Press', 'Dumbbell Lateral Raises', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension', 'Chest Press Machine'],
+  'Pull': ['Lat Pulldown', 'Seated Cable Row', 'Barbell Row', 'Single-Arm Dumbbell Row', 'Cable Face Pulls', 'Dumbbell Bicep Curls', 'Hammer Curls', 'Farmer Carry'],
+  'Legs': ['Leg Press', 'Barbell Back Squat', 'Romanian Deadlift', 'Leg Extensions', 'Seated or Lying Leg Curls', 'Dumbbell Hip Thrust', 'Standing Calf Raises', 'Cable Crunches'],
+  'Upper Mix': ['Incline Dumbbell Press', 'Lat Pulldown', 'Seated Cable Row', 'Dumbbell Lateral Raises', 'Cable Face Pulls', 'Cable Bicep Curls', 'Tricep Rope Pushdowns', 'Cable Chest Fly'],
+  'Chest & Triceps': ['Barbell Bench Press', 'Incline Dumbbell Press', 'Chest Press Machine', 'Cable Chest Fly', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension', 'Dumbbell Bench Press', 'Plank Hold'],
+  'Back & Biceps': ['Lat Pulldown', 'Seated Cable Row', 'Barbell Row', 'Single-Arm Dumbbell Row', 'Cable Face Pulls', 'Dumbbell Bicep Curls', 'Hammer Curls', 'Cable Bicep Curls'],
+  'Shoulders & Core': ['Dumbbell Shoulder Press', 'Machine Shoulder Press', 'Dumbbell Lateral Raises', 'Cable Face Pulls', 'Cable Crunches', 'Plank Hold', 'Hanging / Captain Chair Knee Raises', 'Farmer Carry'],
+  'Chest': ['Barbell Bench Press', 'Dumbbell Bench Press', 'Incline Dumbbell Press', 'Chest Press Machine', 'Cable Chest Fly', 'Tricep Rope Pushdowns', 'Dumbbell Shoulder Press', 'Plank Hold'],
+  'Back': ['Lat Pulldown', 'Assisted Pull-ups', 'Seated Cable Row', 'Barbell Row', 'Single-Arm Dumbbell Row', 'Cable Face Pulls', 'Dumbbell Bicep Curls', 'Hammer Curls'],
+  'Shoulders': ['Dumbbell Shoulder Press', 'Machine Shoulder Press', 'Dumbbell Lateral Raises', 'Cable Face Pulls', 'Cable Crunches', 'Tricep Rope Pushdowns', 'Farmer Carry', 'Plank Hold'],
+  'Arms & Core': ['Dumbbell Bicep Curls', 'Hammer Curls', 'Cable Bicep Curls', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension', 'Farmer Carry', 'Cable Crunches', 'Plank Hold'],
+  'Arms & Forearms': ['Dumbbell Bicep Curls', 'Cable Bicep Curls', 'Hammer Curls', 'Tricep Rope Pushdowns', 'Overhead Dumbbell Tricep Extension', 'Dumbbell Wrist Curls', 'Farmer Carry', 'Hanging / Captain Chair Knee Raises'],
+  'Chest & Back': ['Barbell Bench Press', 'Lat Pulldown', 'Incline Dumbbell Press', 'Seated Cable Row', 'Cable Chest Fly', 'Single-Arm Dumbbell Row', 'Cable Face Pulls', 'Chest Press Machine'],
+  'Shoulders & Arms': ['Dumbbell Shoulder Press', 'Machine Shoulder Press', 'Dumbbell Lateral Raises', 'Dumbbell Bicep Curls', 'Tricep Rope Pushdowns', 'Hammer Curls', 'Overhead Dumbbell Tricep Extension', 'Cable Face Pulls'],
+  'Core & Conditioning': ['Farmer Carry', 'Cable Crunches', 'Plank Hold', 'Hanging / Captain Chair Knee Raises', 'Goblet Squat', 'Dumbbell Hip Thrust', 'Standing Calf Raises', 'Dumbbell Lateral Raises']
 };
 
 export const workoutPlannerService = {
   DAY_ORDER,
   SHORT_DAYS,
   MUSCLE_GROUPS,
+  LEVEL_EXERCISE_LIMITS,
   DEFAULT_ONBOARDING_CONFIG,
+
+  getExerciseCountBounds,
+
+  validateSessionExercises: ({
+    exercises = [],
+    dayLabel = 'Full Body',
+    experienceLevel = 'Beginner',
+    sessionDuration = 60,
+    gymSituation = 'regular',
+    highSoreness = false,
+    limitations = '',
+    setsOverride = null,
+    repsOverride = null,
+    restOverride = null
+  }) => {
+    const effectiveLevel = gymSituation === 'new' ? 'Beginner' : experienceLevel;
+    const { min, max } = getExerciseCountBounds(effectiveLevel);
+    const targetCount = getTargetExerciseCount({ experienceLevel: effectiveLevel, sessionDuration, gymSituation, highSoreness });
+
+    const seen = new Set();
+    const valid = [];
+
+    for (const ex of exercises) {
+      if (!ex?.name) continue;
+      const key = ex.name.toLowerCase();
+      if (seen.has(key)) continue;
+      if (!isExerciseSafeForUser(ex, limitations, effectiveLevel)) continue;
+      seen.add(key);
+      valid.push(ex);
+      if (valid.length >= targetCount && valid.length >= min) break;
+    }
+
+    // If still below targetCount (or min), fill from complementary muscle groups in EXERCISE_LIBRARY without duplicates
+    if (valid.length < targetCount) {
+      const compGroups = getComplementaryMuscleGroups(dayLabel);
+      const candidates = EXERCISE_LIBRARY.filter((e) => compGroups.includes(e.muscleGroup));
+      const fallbackPool = [...candidates, ...EXERCISE_LIBRARY];
+      for (const cand of fallbackPool) {
+        if (valid.length >= targetCount) break;
+        const key = cand.name.toLowerCase();
+        if (seen.has(key)) continue;
+        if (!isExerciseSafeForUser(cand, limitations, effectiveLevel)) continue;
+        seen.add(key);
+        valid.push({
+          ...cand,
+          id: cand.id || toExerciseId(cand.name),
+          media: getExerciseMedia(cand.name),
+          sets: setsOverride ?? cand.sets,
+          reps: repsOverride ?? cand.reps,
+          rest: restOverride ?? cand.rest,
+          whyIncluded: ''
+        });
+      }
+    }
+
+    const finalExercises = valid.slice(0, max);
+    const insufficientNotice = finalExercises.length < min
+      ? `Only ${finalExercises.length} safe, non-duplicate exercises matched your current injury/limitation filters (minimum ${min} for ${effectiveLevel}).`
+      : null;
+
+    return {
+      exercises: finalExercises,
+      bounds: { min, max },
+      targetCount,
+      insufficientNotice
+    };
+  },
 
   // =========================================================
   // 1. ONBOARDING CONFIG PERSISTENCE
@@ -1107,8 +1240,18 @@ export const workoutPlannerService = {
     const limitations = cfg.limitations || '';
     const activeSplit = workoutPlannerService.resolveBestSplit({ ...cfg, daysPerWeek }, tracker);
 
-    // Determine exercise count & volume multipliers
-    let maxExercises = sessionDuration <= 35 ? 3 : sessionDuration <= 50 ? 4 : sessionDuration <= 70 ? 5 : 6;
+    // Recovery auto-adjustment if high soreness or poor sleep logged
+    const highSoreness = wellness?.sorenessLevel === 'High' || (wellness?.sleepHours && Number(wellness.sleepHours) < 5.5);
+
+    // Determine exercise count & volume multipliers strictly by fitness level
+    const effectiveLevel = sit === 'new' ? 'Beginner' : exp;
+    const { min: levelMin, max: levelMax } = getExerciseCountBounds(effectiveLevel);
+    const maxExercises = getTargetExerciseCount({
+      experienceLevel: effectiveLevel,
+      sessionDuration,
+      gymSituation: sit,
+      highSoreness
+    });
     let setsOverride = null;
     let repsOverride = null;
     let restOverride = null;
@@ -1117,12 +1260,11 @@ export const workoutPlannerService = {
     let avoidList = [];
 
     if (sit === 'new') {
-      maxExercises = Math.min(maxExercises, 4);
       setsOverride = 2;
       repsOverride = '10-12 controlled';
       restOverride = '75-90 sec';
       planBadge = 'Week 1 Beginner Adaptation';
-      planSummary = 'Focuses on learning gym machines, smooth movement control, light resistance, warm-up/cool-down habits, and consistency.';
+      planSummary = `Beginner (${levelMin}–${levelMax} exercises/session) • Focuses on learning gym machines, smooth movement control, light resistance, and consistency.`;
       avoidList = [
         'Heavy compound lifting or barbell 1-rep max testing',
         'Training to muscular failure or forced repetitions',
@@ -1134,18 +1276,16 @@ export const workoutPlannerService = {
       if (bd === '<2w') {
         setsOverride = 3;
         repsOverride = '8-12 (leave 2 reps in reserve)';
-        planSummary = 'Short break (<2 weeks): ~85% of normal volume with conservative starting loads.';
+        planSummary = `Short break (<2 weeks) • ${effectiveLevel} (${levelMin}–${levelMax} exercises/session) at ~85% volume.`;
       } else if (bd === '2-4w') {
         setsOverride = 2;
         repsOverride = '10-12 (RPE 6-7)';
-        maxExercises = Math.min(maxExercises, 4);
-        planSummary = '2–4 week break: ~70% volume ramp-up to re-acclimate joints and tendons.';
+        planSummary = `2–4 week break • ${effectiveLevel} (${levelMin}–${levelMax} exercises/session) at ~70% volume ramp-up.`;
       } else {
         setsOverride = 2;
         repsOverride = '10-12 light-moderate';
-        maxExercises = Math.min(maxExercises, 4);
         restOverride = '90 sec';
-        planSummary = `Extended break (${bd}): conservative 50–60% re-entry volume with extra recovery days to prevent severe DOMS.`;
+        planSummary = `Extended break (${bd}) • ${effectiveLevel} (${levelMin}–${levelMax} exercises/session) with conservative re-entry volume.`;
       }
       planBadge = 'Gradual Return-to-Gym Plan';
       avoidList = [
@@ -1154,11 +1294,9 @@ export const workoutPlannerService = {
         'High-eccentric volume overload (negative reps, excessive drop sets)'
       ];
     } else {
-      planSummary = `${activeSplit} • ${daysPerWeek} days/week • ~${sessionDuration} min/session tailored for ${effectiveGoal}.`;
+      planSummary = `${activeSplit} • ${effectiveLevel} (${levelMin}–${levelMax} exercises/session) • ${daysPerWeek} days/week • ~${sessionDuration} min/session for ${effectiveGoal}.`;
     }
 
-    // Recovery auto-adjustment if high soreness or poor sleep logged
-    const highSoreness = wellness?.sorenessLevel === 'High' || (wellness?.sleepHours && Number(wellness.sleepHours) < 5.5);
     if (highSoreness && setsOverride === null) {
       setsOverride = 2;
       planSummary += ' (Volume tapered today due to recovery status.)';
@@ -1232,13 +1370,12 @@ export const workoutPlannerService = {
 
       const selectedNames = baseList
         .map((n) => (sit === 'new' && beginnerMap[n] ? beginnerMap[n] : n))
-        .filter((v, i, a) => a.indexOf(v) === i)
-        .slice(0, maxExercises);
+        .filter((v, i, a) => a.indexOf(v) === i);
 
-      const exercises = selectedNames.map((name) =>
+      const built = selectedNames.map((name) =>
         buildSessionExercise(name, {
           limitations,
-          experienceLevel: sit === 'new' ? 'Beginner' : exp,
+          experienceLevel: effectiveLevel,
           setsOverride,
           repsOverride,
           restOverride,
@@ -1247,6 +1384,19 @@ export const workoutPlannerService = {
             : ''
         })
       );
+
+      const validated = workoutPlannerService.validateSessionExercises({
+        exercises: built,
+        dayLabel: label,
+        experienceLevel: effectiveLevel,
+        sessionDuration,
+        gymSituation: sit,
+        highSoreness,
+        limitations,
+        setsOverride,
+        repsOverride,
+        restOverride
+      });
 
       return {
         day,
@@ -1263,7 +1413,8 @@ export const workoutPlannerService = {
           : (sit === 'returning'
             ? 'Keep effort around RPE 6–7 today. Rebuilding rhythm matters more than heavy numbers.'
             : `Aim for crisp technique and log your working weights to track progressive overload.`),
-        exercises
+        insufficientNotice: validated.insufficientNotice,
+        exercises: validated.exercises
       };
     });
 
@@ -1435,10 +1586,19 @@ export const workoutPlannerService = {
                 media: getExerciseMedia(ex.name)
               };
             });
+            const validated = workoutPlannerService.validateSessionExercises({
+              exercises: enrichedExercises,
+              dayLabel: aiDay.muscleGroup || localDay.muscleGroup,
+              experienceLevel: onboarding?.experienceLevel || 'Beginner',
+              sessionDuration: onboarding?.sessionDuration || 60,
+              gymSituation: onboarding?.gymSituation || 'regular',
+              limitations: onboarding?.limitations || ''
+            });
             return {
               ...localDay,
               muscleGroup: aiDay.muscleGroup || localDay.muscleGroup,
-              exercises: enrichedExercises
+              insufficientNotice: validated.insufficientNotice,
+              exercises: validated.exercises
             };
           });
           return {

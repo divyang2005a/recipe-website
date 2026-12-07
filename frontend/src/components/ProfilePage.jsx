@@ -26,7 +26,6 @@ import WorkoutSection from './profile/WorkoutSection';
 import MealPlannerSection from './profile/MealPlannerSection';
 import GroceryPantrySection from './profile/GroceryPantrySection';
 import NutritionDiarySection from './profile/NutritionDiarySection';
-import AiScannerSection from './profile/AiScannerSection';
 import CommunitySection from './profile/CommunitySection';
 import NotificationsSection from './profile/NotificationsSection';
 import SettingsSection from './profile/SettingsSection';
@@ -278,13 +277,6 @@ export default function ProfilePage() {
   const [pantrySearch, setPantrySearch] = useState('');
   const [budgetConfig, setBudgetConfig] = useState(() => groceryPantryService.getBudgetConfig(user?.uid));
 
-  // AI Food Scanner State
-  const [scanHint, setScanHint] = useState('');
-  const [scanPreviewUrl, setScanPreviewUrl] = useState('');
-  const [currentScanResult, setCurrentScanResult] = useState(null);
-  const [scanHistory, setScanHistory] = useState(() => advancedFeaturesService.getScanHistory(user?.uid));
-  const [isScanningFood, setIsScanningFood] = useState(false);
-
   // Community, Challenges, Notifications & Wearables State
   const [communityPosts, setCommunityPosts] = useState(() => advancedFeaturesService.getCommunityPosts());
   const [newPostTitle, setNewPostTitle] = useState('');
@@ -485,47 +477,6 @@ export default function ProfilePage() {
     setNewPantryQty('');
     setNewPantryExpiry('');
     if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'pantry', 'items', { items: updated });
-  };
-
-  const handleFoodImageUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setScanPreviewUrl(reader.result);
-    reader.readAsDataURL(file);
-    setIsScanningFood(true);
-    try {
-      const res = await advancedFeaturesService.scanFoodImage({
-        fileName: file.name,
-        dishHint: scanHint,
-        recipes
-      });
-      setCurrentScanResult(res);
-    } finally {
-      setIsScanningFood(false);
-    }
-  };
-
-  const handleScanWithHint = async (e) => {
-    e.preventDefault();
-    if (!scanHint.trim()) return;
-    setIsScanningFood(true);
-    try {
-      const res = await advancedFeaturesService.scanFoodImage({
-        dishHint: scanHint,
-        recipes
-      });
-      setCurrentScanResult(res);
-    } finally {
-      setIsScanningFood(false);
-    }
-  };
-
-  const handleSaveScanResult = () => {
-    if (!currentScanResult) return;
-    const updated = advancedFeaturesService.saveScanResult(user?.uid, currentScanResult);
-    setScanHistory(updated);
-    if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'foodScans', 'history', { history: updated });
   };
 
   const handleDeletePantry = (id) => {
@@ -1064,7 +1015,6 @@ export default function ProfilePage() {
     cookedRecipes,
     cookingTime,
     copiedGroceryExport,
-    currentScanResult,
     dailyTimingMeals,
     dietChoice,
     difficulty,
@@ -1098,13 +1048,10 @@ export default function ProfilePage() {
     handleDeleteGrocery,
     handleDeletePantry,
     handleExportGrocery,
-    handleFoodImageUpload,
     handleGenerateAiWorkout,
     handleLogWeight,
     handleRemoveWater,
     handleSaveAll,
-    handleSaveScanResult,
-    handleScanWithHint,
     handleSetWaterGoal,
     handleToggleExercise,
     handleToggleGrocery,
@@ -1120,7 +1067,6 @@ export default function ProfilePage() {
     isCoachLoading,
     isDark,
     isGeneratingAiWorkout,
-    isScanningFood,
     libraryFilter,
     logout,
     mealPlanWeek,
@@ -1151,9 +1097,6 @@ export default function ProfilePage() {
     profileCompletion,
     progressWellness,
     recipes,
-    scanHint,
-    scanHistory,
-    scanPreviewUrl,
     searchIntent,
     searchQuery,
     secondaryGoals,
@@ -1186,7 +1129,6 @@ export default function ProfilePage() {
     setNotifPrefs,
     setPantryItems,
     setPantrySearch,
-    setScanHint,
     setSelectedDay,
     setSelectedRecipe,
     setSidebarSection,
@@ -1225,10 +1167,6 @@ export default function ProfilePage() {
     grocery: {
       img: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1800&q=80',
       overlay: 'bg-[#F5F2EB]/76 dark:bg-[#141712]/78',
-    },
-    scanner: {
-      img: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=1800&q=80',
-      overlay: 'bg-[#EDF3F3]/76 dark:bg-[#180E0C]/78',
     },
     community: {
       img: 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=1800&q=80',
@@ -1335,17 +1273,6 @@ export default function ProfilePage() {
                     { label: 'Daily Target', value: `${targetCalories} kcal` },
                   ],
                 },
-                scanner: {
-                  eyebrow: 'AI Vision Kitchen',
-                  title: 'AI Food Scanner & Chef',
-                  subtitle: 'Upload any dish photo or describe your meal to estimate calories, protein, carbs and nutrition insights instantly.',
-                  icon: Camera,
-                  stats: [
-                    { label: 'Saved Scans', value: `${scanHistory.length} scans` },
-                    { label: 'Diet Mode', value: activeDietChoice },
-                    { label: 'Target', value: `${targetCalories} kcal` },
-                  ],
-                },
                 community: {
                   eyebrow: 'Challenges & Sharing',
                   title: 'NutriNest Community',
@@ -1436,7 +1363,6 @@ export default function ProfilePage() {
             {sidebarSection === 'planner' && <MealPlannerSection ctx={sectionCtx} />}
             {sidebarSection === 'grocery' && <GroceryPantrySection ctx={sectionCtx} />}
             {sidebarSection === 'diary' && <NutritionDiarySection ctx={sectionCtx} />}
-            {sidebarSection === 'scanner' && <AiScannerSection ctx={sectionCtx} />}
             {sidebarSection === 'community' && <CommunitySection ctx={sectionCtx} />}
             {sidebarSection === 'notifications' && <NotificationsSection ctx={sectionCtx} />}
             {sidebarSection === 'settings' && <SettingsSection ctx={sectionCtx} />}

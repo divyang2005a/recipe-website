@@ -261,14 +261,6 @@ export default function Navbar({ onOpenSidebar }) {
         activeProfileTab === 'planner',
       onClick: () => navigateToProfile('planner'),
     },
-    {
-      id: 'scanner',
-      label: 'AI Chef',
-      active:
-        currentView === 'profile' &&
-        activeProfileTab === 'scanner',
-      onClick: () => navigateToProfile('scanner'),
-    },
   ];
 
   // More dropdown items

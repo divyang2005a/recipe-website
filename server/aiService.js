@@ -83,11 +83,13 @@ function setCache(key, val) {
 }
 
 function cleanJsonText(text) {
-  return String(text || '')
+  const cleaned = String(text || '')
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  return match ? match[0] : cleaned;
 }
 
 // ─── Recipe Prompt Helper ────────────────────────────────────────────────────
@@ -833,4 +835,314 @@ Give concise, practical, encouraging fitness & nutrition advice. Never invent me
   }
 
   return `Great question! Staying consistent with your ${goal} goal and ${diet} nutrition plan is key. Focus on progressive overload in your 45-minute workouts, log your meals in the Food Diary, and keep your hydration up!`;
+}
+
+const NON_FOOD_HINT_TERMS = [
+  'portrait', 'selfie', 'person', 'human', 'face', 'man', 'woman', 'boy', 'girl',
+  'dog', 'cat', 'pet', 'animal', 'bird', 'horse',
+  'car', 'bike', 'motorcycle', 'truck', 'bus', 'vehicle', 'train', 'airplane',
+  'building', 'house', 'mountain', 'beach', 'landscape', 'tree', 'sky',
+  'chair', 'table', 'sofa', 'bed', 'furniture', 'lamp',
+  'laptop', 'phone', 'smartphone', 'computer', 'keyboard', 'camera', 'tv', 'electronics',
+  'shirt', 'shoes', 'shoe', 'dress', 'jacket', 'watch', 'bag',
+  'document', 'screenshot', 'receipt', 'pdf', 'drawing', 'cartoon', 'illustration'
+];
+
+function buildFoodVisionPrompt(dishHint = '', profileSummary = {}) {
+  return `Food-only check. Reject people, animals, vehicles, buildings, landscapes, electronics, objects, screenshots.
+Hint:"${dishHint || 'None'}". Diet:"${profileSummary.dietary || profileSummary.dietPlan || 'Any'}".
+Return ONLY compact JSON:
+{"isFood":true|false,"status":"accepted"|"rejected"|"unclear","detectedSubject":"short","identifiedDish":"dish","confidence":"high"|"medium"|"low","cookingMethod":"grilled|boiled|fried|raw|prepared","servings":1,"items":[{"name":"item","portionGrams":150,"state":"raw|cooked|prepared","ingredients":["main"]}]} /no_think`;
+}
+
+function validateFoodVisionResponse(parsed) {
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid vision AI response format.');
+  }
+  if (parsed.isFood === false || parsed.status === 'rejected') {
+    return {
+      isFood: false,
+      status: 'rejected',
+      detectedSubject: parsed.detectedSubject || 'Non-food object',
+      message: 'This image does not appear to contain food. Please upload a food image to use the NutriNest Food Scanner.'
+    };
+  }
+  if (parsed.status === 'unclear') {
+    return {
+      isFood: false,
+      status: 'unclear',
+      detectedSubject: parsed.detectedSubject || 'Unclear image',
+      message: parsed.message || 'The image is too blurry or unclear to identify food reliably. Please upload a clearer food image.'
+    };
+  }
+  const items = Array.isArray(parsed.items) ? parsed.items.filter((i) => i && i.name) : [];
+  if (items.length === 0 && !parsed.identifiedDish) {
+    return {
+      isFood: false,
+      status: 'rejected',
+      message: 'This image does not appear to contain food. Please upload a food image to use the NutriNest Food Scanner.'
+    };
+  }
+  return {
+    isFood: true,
+    status: 'accepted',
+    identifiedDish: String(parsed.identifiedDish || items[0]?.name || 'Identified Food'),
+    confidence: ['high', 'medium', 'low'].includes(parsed.confidence) ? parsed.confidence : 'medium',
+    possibleMatches: Array.isArray(parsed.possibleMatches) ? parsed.possibleMatches.slice(0, 4) : [],
+    cookingMethod: String(parsed.cookingMethod || 'prepared'),
+    servings: Math.max(1, Number(parsed.servings) || 1),
+    items: items.length > 0
+      ? items.map((it) => ({
+          name: String(it.name),
+          portionGrams: Math.max(5, Math.min(2500, Number(it.portionGrams) || 100)),
+          state: String(it.state || 'prepared'),
+          ingredients: Array.isArray(it.ingredients) ? it.ingredients.map(String) : [String(it.name)],
+          hiddenIngredientEstimates: Array.isArray(it.hiddenIngredientEstimates) ? it.hiddenIngredientEstimates.map(String) : []
+        }))
+      : [{
+          name: String(parsed.identifiedDish),
+          portionGrams: 200,
+          state: 'prepared',
+          ingredients: [String(parsed.identifiedDish)],
+          hiddenIngredientEstimates: ['Cooking oil / seasonings (estimated)']
+        }]
+  };
+}
+
+async function queryLocalOllamaVision(prompt, base64Clean) {
+  const baseUrl = (process.env.OLLAMA_BASE_URL || process.env.OLLAMA_LOCAL_URL || 'http://localhost:11434').replace(/\/+$/, '');
+  const visionModel = (process.env.OLLAMA_VISION_MODEL || 'qwen3-vl:2b').trim();
+
+  // 1. Check Ollama server & auto-launch in local dev if installed
+  let tagsData;
+  const fetchTags = async () => {
+    const tagsRes = await fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(2500) });
+    if (!tagsRes.ok) throw new Error(`Ollama server status ${tagsRes.status}`);
+    return await tagsRes.json();
+  };
+
+  try {
+    tagsData = await fetchTags();
+  } catch (_) {
+    if (baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1')) {
+      try {
+        const child = spawn('ollama', ['serve'], { detached: true, stdio: 'ignore' });
+        child.unref();
+        for (let i = 0; i < 4; i++) {
+          await new Promise((r) => setTimeout(r, 800));
+          try {
+            tagsData = await fetchTags();
+            break;
+          } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    if (!tagsData) {
+      return { ok: false, reason: 'server_not_running', detail: `Local Ollama is not running at ${baseUrl}. Start it with "ollama serve".` };
+    }
+  }
+
+  const installedModels = Array.isArray(tagsData?.models) ? tagsData.models.map((m) => m.name || m.model || '') : [];
+  const baseModelName = visionModel.split(':')[0];
+  const matchedModel = installedModels.find((m) => m === visionModel || m.startsWith(`${visionModel}`) || m.split(':')[0] === baseModelName);
+  if (!matchedModel) {
+    return {
+      ok: false,
+      reason: 'model_not_installed',
+      detail: `Vision model "${visionModel}" is not installed in local Ollama. Run: ollama pull ${visionModel}`
+    };
+  }
+
+  // 2. Send actual image to Ollama vision endpoint
+  const res = await fetch(`${baseUrl}/api/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: matchedModel,
+      stream: false,
+      think: false,
+      format: 'json',
+      keep_alive: '30m',
+      options: {
+        num_ctx: 1536,
+        num_predict: 512,
+        temperature: 0.1
+      },
+      messages: [{ role: 'user', content: prompt, images: [base64Clean] }]
+    }),
+    signal: AbortSignal.timeout(120000)
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Ollama vision error (${res.status}): ${errText || 'Failed to analyze image'}`);
+  }
+
+  const data = await res.json();
+  const rawText = data?.message?.content || data?.message?.thinking || '';
+  const parsed = JSON.parse(cleanJsonText(rawText));
+  return { ok: true, result: { ...validateFoodVisionResponse(parsed), provider: `Local Ollama (${matchedModel})` } };
+}
+
+async function queryGeminiVision(prompt, detectedMime, base64Clean) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return { ok: false, reason: 'missing_key', detail: 'GEMINI_API_KEY is not configured.' };
+
+  const configuredModel = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const modelsToTry = configuredModel === 'gemini-2.5-flash' ? ['gemini-2.5-flash'] : [configuredModel, 'gemini-2.5-flash'];
+
+  let lastError = 'Gemini Vision request failed.';
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: detectedMime, data: base64Clean } }
+          ]
+        }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+      }),
+      signal: AbortSignal.timeout(25000)
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const parsed = JSON.parse(cleanJsonText(rawText));
+      return { ok: true, result: { ...validateFoodVisionResponse(parsed), provider: `Gemini Vision (${model})` } };
+    }
+
+    if (res.status === 429) {
+      return { ok: false, reason: 'quota_exceeded', detail: 'Gemini free-tier quota exceeded. Please try again shortly or enter the dish name below.' };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, reason: 'invalid_key', detail: 'Gemini API key is invalid or unauthorized.' };
+    }
+    if (res.status === 404 && model !== 'gemini-2.5-flash') {
+      lastError = `Gemini model ${model} unavailable; tried fallback.`;
+      continue;
+    }
+    lastError = `Gemini API returned status ${res.status}.`;
+  }
+
+  return { ok: false, reason: 'provider_error', detail: lastError };
+}
+
+export async function analyzeFoodImageWithAI({ imageDataUrl = '', mimeType = 'image/jpeg', dishHint = '', profileSummary = {} }) {
+  loadEnv();
+  const hintLower = String(dishHint || '').toLowerCase().trim();
+  const isProduction = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NODE_ENV === 'production');
+
+  // Explicit non-food hint check
+  if (hintLower && NON_FOOD_HINT_TERMS.some((t) => new RegExp(`\\b${t}\\b`, 'i').test(hintLower))) {
+    return {
+      isFood: false,
+      status: 'rejected',
+      message: 'This image does not appear to contain food. Please upload a food image to use the NutriNest Food Scanner.'
+    };
+  }
+
+  const prompt = buildFoodVisionPrompt(dishHint, profileSummary);
+  const base64Clean = imageDataUrl ? imageDataUrl.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '') : '';
+  const detectedMime = mimeType || (imageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/)?.[1] || 'image/jpeg');
+
+  if (base64Clean) {
+    let providerIssue = '';
+
+    // 1. If GEMINI_API_KEY is configured, use Gemini Free Tier first for 1–2s response (local & Vercel)
+    if (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()) {
+      try {
+        const geminiRes = await queryGeminiVision(prompt, detectedMime, base64Clean);
+        if (geminiRes.ok) return geminiRes.result;
+        providerIssue = geminiRes.detail;
+      } catch (err) {
+        providerIssue = err.message;
+        console.warn('[Gemini Vision] Notice:', err.message);
+      }
+    } else if (isProduction) {
+      providerIssue = 'GEMINI_API_KEY is not configured in Vercel Environment Variables.';
+    }
+
+    // 2. DEVELOPMENT ONLY: Local Ollama Vision (qwen3-vl:2b or moondream)
+    if (!isProduction) {
+      try {
+        const localRes = await queryLocalOllamaVision(prompt, base64Clean);
+        if (localRes.ok) return localRes.result;
+        providerIssue = localRes.detail;
+      } catch (err) {
+        providerIssue = err.message;
+        console.warn('[Local Ollama Vision] Notice:', err.message);
+      }
+    }
+
+    // Optional Ollama Cloud Vision fallback if OLLAMA_API_KEY is explicitly set
+    if (process.env.OLLAMA_API_KEY && process.env.OLLAMA_API_KEY.trim()) {
+      try {
+        const cloudUrl = process.env.OLLAMA_CLOUD_URL || 'https://ollama.com';
+        const model = process.env.OLLAMA_VISION_MODEL || 'qwen3-vl:2b';
+        const res = await fetch(`${cloudUrl}/api/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${process.env.OLLAMA_API_KEY.trim()}`
+          },
+          body: JSON.stringify({
+            model,
+            stream: false,
+            format: 'json',
+            messages: [{ role: 'user', content: prompt, images: [base64Clean] }]
+          }),
+          signal: AbortSignal.timeout(25000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const parsed = JSON.parse(cleanJsonText(data?.message?.content || ''));
+          return { ...validateFoodVisionResponse(parsed), provider: `Ollama Cloud (${model})` };
+        }
+      } catch (err) {
+        console.warn('[Ollama Cloud Vision] Notice:', err.message);
+      }
+    }
+
+    // If no vision provider is available and no valid food hint was given, return clear error (never guess fake food!)
+    if (!hintLower) {
+      return {
+        isFood: false,
+        status: 'provider_unavailable',
+        message: `${providerIssue || 'No vision AI provider available.'} You can still enter the dish name below to analyze nutrition using the USDA food database.`
+      };
+    }
+  }
+
+  // Dish-hint food analysis (only when user explicitly entered a food name)
+  if (hintLower) {
+    const parts = dishHint.split(/,|&|\band\b|\+/i).map((s) => s.trim()).filter(Boolean);
+    return {
+      isFood: true,
+      status: 'accepted',
+      provider: 'USDA Food Lookup (User Hint)',
+      identifiedDish: dishHint.trim(),
+      confidence: 'medium',
+      possibleMatches: [],
+      cookingMethod: 'prepared',
+      servings: 1,
+      items: parts.map((name) => ({
+        name,
+        portionGrams: 150,
+        state: 'prepared',
+        ingredients: [name],
+        hiddenIngredientEstimates: ['Cooking oil / seasonings (estimated if cooked)']
+      }))
+    };
+  }
+
+  return {
+    isFood: false,
+    status: 'rejected',
+    message: 'This image does not appear to contain food. Please upload a food image to use the NutriNest Food Scanner.'
+  };
 }

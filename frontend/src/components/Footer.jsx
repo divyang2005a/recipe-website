@@ -43,7 +43,6 @@ export default function Footer() {
     {
       title: 'Your Kitchen',
       links: [
-        { label: 'AI Chef Assistant', onClick: () => navigateToProfile('scanner') },
         { label: 'Meal Planner', onClick: () => navigateToProfile('planner') },
         { label: 'Saved Recipes', onClick: () => setIsFavoritesModalOpen(true) },
         { label: 'My Profile', onClick: () => navigateToProfile('profile') },

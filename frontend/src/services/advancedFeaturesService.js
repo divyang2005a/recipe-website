@@ -9,7 +9,13 @@
  * - Privacy & Personal Data Export / Deletion
  */
 
+import { calorieCalculatorService } from './calorieCalculatorService';
+import { personalizationEngine } from './personalizationEngine';
+
 const getKey = (uid, name) => `recipehub_${name}_${uid || 'guest'}`;
+
+const ALLOWED_SCAN_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
+const MAX_SCAN_BYTES = 6 * 1024 * 1024;
 
 export const advancedFeaturesService = {
   /**
@@ -24,38 +30,189 @@ export const advancedFeaturesService = {
     }
   },
 
-  async scanFoodImage({ fileName = '', dishHint = '', recipes = [] }) {
-    const query = (dishHint || fileName.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')).trim();
-    const matched = (recipes || []).filter(r =>
-      query && (`${r.title} ${r.category} ${r.cuisine}`.toLowerCase().includes(query.toLowerCase()) ||
-      query.toLowerCase().split(' ').some(w => w.length > 2 && r.title.toLowerCase().includes(w)))
-    ).slice(0, 3);
+  recalculateScanNutrition(scanResult, profile = {}) {
+    if (!scanResult || scanResult.isFood === false || scanResult.status === 'rejected') {
+      return scanResult;
+    }
 
-    const topMatch = matched[0];
-    const result = {
-      id: `scan-${Date.now()}`,
-      scannedAt: new Date().toLocaleString(),
-      queryLabel: query || 'Uploaded Food Image',
-      identifiedDish: topMatch ? topMatch.title : (query ? `${query} (Estimated Match)` : 'Mixed Culinary Dish'),
-      possibleIngredients: topMatch?.ingredients?.slice(0, 6).map(i => i.item || i) || ['Spices', 'Vegetables / Protein', 'Cooking Oil'],
+    const servings = Math.max(0.5, Number(scanResult.servings) || 1);
+    const items = Array.isArray(scanResult.items) ? scanResult.items : [];
+    const dietaryWarnings = [];
+
+    let totalCal = 0;
+    let totalPro = 0;
+    let totalCarb = 0;
+    let totalFat = 0;
+    let totalSatFat = 0;
+    let totalFiber = 0;
+    let totalSugar = 0;
+    let totalSodium = 0;
+    let totalGrams = 0;
+    let verifiedCount = 0;
+
+    const calculatedItems = items.map((item) => {
+      const grams = Math.max(1, Number(item.portionGrams) || 100);
+      const calc = calorieCalculatorService.calculateFoodItemNutrition(item.name, grams, 'g');
+      totalGrams += grams;
+
+      if (calc.verification === 'verified') {
+        verifiedCount++;
+        totalCal += calc.calories;
+        totalPro += calc.protein;
+        totalCarb += calc.carbs;
+        totalFat += calc.fat;
+        totalSatFat += calc.saturatedFat;
+        totalFiber += calc.fiber;
+        totalSugar += calc.sugar;
+        totalSodium += calc.sodiumMg;
+      }
+
+      // Check dietary & allergy compatibility against user's Firebase profile
+      const textsToCheck = [item.name, ...(item.ingredients || [])];
+      for (const t of textsToCheck) {
+        const safety = personalizationEngine.validateIngredient(t, profile);
+        if (!safety.isSafe && !dietaryWarnings.includes(safety.reason)) {
+          dietaryWarnings.push(safety.reason);
+        }
+      }
+
+      return {
+        ...item,
+        portionGrams: grams,
+        nutrition: calc
+      };
+    });
+
+    const allIngredients = Array.from(
+      new Set(
+        calculatedItems.flatMap((i) => [...(i.ingredients || []), ...(i.hiddenIngredientEstimates || [])]).filter(Boolean)
+      )
+    );
+
+    const perServingScale = 1 / servings;
+    const verificationLabel =
+      items.length > 0 && verifiedCount === items.length
+        ? 'USDA Verified (Visual Portion Estimate)'
+        : verifiedCount > 0
+          ? 'Partial USDA + Visual Estimate'
+          : 'Visual Estimate (Unverified in USDA)';
+
+    return {
+      ...scanResult,
+      servings,
+      totalPortionGrams: Math.round(totalGrams),
+      items: calculatedItems,
+      possibleIngredients: allIngredients.length > 0 ? allIngredients : [scanResult.identifiedDish],
+      dietaryWarnings,
+      verificationLabel,
       estimatedNutrition: {
         isEstimate: true,
-        calories: topMatch?.calories ? `${topMatch.calories} kcal (Estimate)` : '350–450 kcal (Estimate)',
-        protein: topMatch?.protein ? `${topMatch.protein} (Estimate)` : '15–22g (Estimate)',
-        carbs: topMatch?.nutrition?.carbs_g ? `${topMatch.nutrition.carbs_g}g (Estimate)` : '35–45g (Estimate)',
-        fat: topMatch?.nutrition?.fat_g ? `${topMatch.nutrition.fat_g}g (Estimate)` : '12–16g (Estimate)',
-        fiber: topMatch?.nutrition?.fiber_g ? `${topMatch.nutrition.fiber_g}g (Estimate)` : '4–6g (Estimate)'
+        caloriesNum: Math.round(totalCal * perServingScale),
+        proteinNum: +(totalPro * perServingScale).toFixed(1),
+        carbsNum: +(totalCarb * perServingScale).toFixed(1),
+        fatNum: +(totalFat * perServingScale).toFixed(1),
+        saturatedFatNum: +(totalSatFat * perServingScale).toFixed(1),
+        fiberNum: +(totalFiber * perServingScale).toFixed(1),
+        sugarNum: +(totalSugar * perServingScale).toFixed(1),
+        sodiumMgNum: Math.round(totalSodium * perServingScale),
+        calories: `${Math.round(totalCal * perServingScale)} kcal`,
+        protein: `${+(totalPro * perServingScale).toFixed(1)}g`,
+        carbs: `${+(totalCarb * perServingScale).toFixed(1)}g`,
+        fat: `${+(totalFat * perServingScale).toFixed(1)}g`,
+        saturatedFat: `${+(totalSatFat * perServingScale).toFixed(1)}g`,
+        fiber: `${+(totalFiber * perServingScale).toFixed(1)}g`,
+        sugar: `${+(totalSugar * perServingScale).toFixed(1)}g`,
+        sodium: `${Math.round(totalSodium * perServingScale)}mg`
       },
-      similarRecipes: matched,
-      allergenWarning: 'IMPORTANT: Image-based food scans CANNOT verify hidden allergens (peanuts, dairy, gluten, soy, etc.). Always verify actual ingredients before consuming.'
+      allergenWarning:
+        'IMPORTANT: Visual food scans are portion estimates and CANNOT verify hidden meat stock, fish sauce, cooking fats, or trace allergens. Always confirm actual ingredients before eating.'
     };
+  },
 
-    return result;
+  async scanFoodImage({ imageDataUrl = '', mimeType = '', fileSize = 0, dishHint = '', profile = {} }) {
+    if (imageDataUrl) {
+      const detectedMime = mimeType || (imageDataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/)?.[1] || '');
+      if (!ALLOWED_SCAN_MIME.has(detectedMime.toLowerCase())) {
+        return {
+          isFood: false,
+          status: 'error',
+          message: 'Unsupported image format. Please upload a valid JPG, PNG, or WebP food photo.'
+        };
+      }
+      if (fileSize > MAX_SCAN_BYTES) {
+        return {
+          isFood: false,
+          status: 'error',
+          message: 'Image file is larger than 6 MB. Please upload a smaller food image.'
+        };
+      }
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 120000);
+      const res = await fetch('/api/scan-food', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl,
+          mimeType,
+          dishHint: dishHint.trim(),
+          profile: {
+            dietary: profile?.dietary,
+            dietPlan: profile?.dietPlan,
+            selectedAllergies: profile?.selectedAllergies || [],
+            selectedDislikes: profile?.selectedDislikes || []
+          }
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+
+      const data = await res.json();
+      if (!res.ok || data.isFood === false || data.status !== 'accepted') {
+        return {
+          isFood: false,
+          status: data?.status || 'rejected',
+          detectedSubject: data?.detectedSubject || '',
+          message: data?.message || 'This image does not appear to contain food. Please upload a food image to use the NutriNest Food Scanner.'
+        };
+      }
+
+      const rawScan = {
+        id: `scan-${Date.now()}`,
+        scannedAt: new Date().toLocaleString(),
+        isFood: true,
+        status: 'accepted',
+        savedToDiary: false,
+        provider: data.provider || 'Vision AI',
+        identifiedDish: data.identifiedDish,
+        confidence: data.confidence || 'medium',
+        possibleMatches: data.possibleMatches || [],
+        cookingMethod: data.cookingMethod || 'prepared',
+        servings: data.servings || 1,
+        items: data.items || []
+      };
+
+      return this.recalculateScanNutrition(rawScan, profile);
+    } catch (err) {
+      return {
+        isFood: false,
+        status: 'error',
+        message: err?.name === 'AbortError'
+          ? 'Food image analysis timed out. Please try again with a smaller or clearer food photo.'
+          : (err?.message || 'Unable to reach food scanner service. Please try again.')
+      };
+    }
   },
 
   saveScanResult(uid = 'guest', scanResult) {
+    if (!scanResult || scanResult.isFood === false || scanResult.status !== 'accepted') {
+      return this.getScanHistory(uid);
+    }
     const history = this.getScanHistory(uid);
-    const updated = [scanResult, ...history].slice(0, 20);
+    const deduped = history.filter((h) => h.id !== scanResult.id);
+    const updated = [scanResult, ...deduped].slice(0, 20);
     try { localStorage.setItem(getKey(uid, 'food_scans'), JSON.stringify(updated)); } catch (_) {}
     return updated;
   },

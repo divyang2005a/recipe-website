@@ -39,13 +39,6 @@ export default function Sidebar({ mobileOpen, onClose }) {
       },
     },
     {
-      id: 'ai-chef',
-      label: 'AI Chef',
-      icon: Sparkles,
-      active: currentView === 'profile' && activeProfileTab === 'scanner',
-      onClick: () => navigateToProfile('scanner'),
-    },
-    {
       id: 'nutrition',
       label: 'Nutrition',
       icon: Droplets,

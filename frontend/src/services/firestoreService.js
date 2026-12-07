@@ -303,7 +303,8 @@ export const firestoreService = {
       ['foodScans', 'history'],
       ['notifications', 'prefs'],
       ['wearables', 'state'],
-      ['aiWorkouts', 'latest']
+      ['aiWorkouts', 'latest'],
+      ['workoutOnboarding', 'config']
     ];
     const results = await Promise.allSettled(
       keys.map(([sub, id]) => this.getUserSubDoc(uid, sub, id))

@@ -297,8 +297,13 @@ export default function ProfilePage() {
   const [newDiaryFiber, setNewDiaryFiber] = useState('');
   const [copiedGroceryExport, setCopiedGroceryExport] = useState(false);
 
-  // Workout Tracker, Exercise Library, Progress & AI Coach State
+  // Workout Tracker, Onboarding, Exercise Library, Progress & AI Coach State
   const [workoutSubTab, setWorkoutSubTab] = useState('plan'); // 'plan' | 'library' | 'progress'
+  const [workoutOnboarding, setWorkoutOnboarding] = useState(() => workoutPlannerService.getOnboardingConfig(user?.uid));
+  const [selectedWorkoutDay, setSelectedWorkoutDay] = useState(() => {
+    const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return names[new Date().getDay()] || 'Monday';
+  });
   const [workoutTracker, setWorkoutTracker] = useState(() => workoutPlannerService.getWorkoutTracker(user?.uid));
   const [exerciseWeights, setExerciseWeights] = useState({});
   const [libraryFilter, setLibraryFilter] = useState('All');
@@ -334,6 +339,62 @@ export default function ProfilePage() {
     }
   };
 
+  const handleSaveWorkoutOnboarding = (nextConfig, resetAi = true) => {
+    const saved = workoutPlannerService.saveOnboardingConfig(user?.uid, nextConfig);
+    setWorkoutOnboarding(saved);
+    if (resetAi) {
+      setCustomAiRoutine(null);
+      setAiWorkoutProvider(null);
+    }
+    if (user?.uid) {
+      firestoreService.saveUserSubDoc(user.uid, 'workoutOnboarding', 'config', saved);
+      if (resetAi) {
+        firestoreService.saveUserSubDoc(user.uid, 'aiWorkouts', 'latest', { routine: null, provider: null });
+      }
+    }
+    return saved;
+  };
+
+  const handleSelectAlternative = (day, originalName, alternativeName) => {
+    const updated = workoutPlannerService.selectExerciseAlternative(user?.uid, day, originalName, alternativeName);
+    setWorkoutTracker({ ...updated });
+    if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'workoutLogs', 'tracker', updated);
+  };
+
+  const handleToggleSet = (day, exerciseName, setIdx, totalSets) => {
+    const updated = workoutPlannerService.toggleSetCompleted(user?.uid, day, exerciseName, setIdx, totalSets);
+    setWorkoutTracker({ ...updated });
+    if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'workoutLogs', 'tracker', updated);
+  };
+
+  const handleLogExercisePerformance = (day, exerciseName, payload) => {
+    const updated = workoutPlannerService.logExercisePerformance(user?.uid, day, exerciseName, payload);
+    setWorkoutTracker({ ...updated });
+    if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'workoutLogs', 'tracker', updated);
+  };
+
+  const handleSaveSessionNote = (day, note) => {
+    const updated = workoutPlannerService.saveSessionNote(user?.uid, day, note);
+    setWorkoutTracker({ ...updated });
+    if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'workoutLogs', 'tracker', updated);
+  };
+
+  const handleAcceptSplitRecommendation = (recommendedSplit) => {
+    handleSaveWorkoutOnboarding({
+      ...workoutOnboarding,
+      gymSituation: workoutOnboarding.gymSituation === 'new' ? 'regular' : workoutOnboarding.gymSituation,
+      currentSplit: recommendedSplit,
+      dismissedSplitRecommendation: null
+    }, true);
+  };
+
+  const handleRejectSplitRecommendation = (recommendedSplit) => {
+    handleSaveWorkoutOnboarding({
+      ...workoutOnboarding,
+      dismissedSplitRecommendation: recommendedSplit
+    }, false);
+  };
+
   const handleUpdateWellness = (updates) => {
     const updated = workoutPlannerService.updateWellness(user?.uid, updates);
     setProgressWellness({ ...updated });
@@ -348,13 +409,14 @@ export default function ProfilePage() {
     setCoachQuestion('');
     setIsCoachLoading(true);
     try {
-      const resp = await workoutPlannerService.askAiFitnessCoach(q, {
+      const resp = await workoutPlannerService.askAiFitnessCoach({
+        question: q,
         goal: activeGoal,
         diet: activeDietChoice,
-        allergies: selectedAllergies,
-        dislikes: selectedDislikes,
-        gymStatus,
-        targetCalories
+        weightKg: userWeight,
+        targetWeightKg,
+        sleepHours: progressWellness.sleepHours,
+        sorenessLevel: progressWellness.sorenessLevel
       });
       setCoachReplies(prev => [...prev, { role: 'ai', text: resp.reply, provider: resp.provider }]);
     } finally {
@@ -632,6 +694,9 @@ export default function ProfilePage() {
       if (cloud.notifications?.mealReminders !== undefined) setNotifPrefs(cloud.notifications);
       if (cloud.wearables?.supportedPlatforms) setWearableState(cloud.wearables);
       if (cloud.aiWorkouts?.routine) setCustomAiRoutine(cloud.aiWorkouts.routine);
+      if (cloud.workoutOnboarding?.completed !== undefined) {
+        setWorkoutOnboarding(prev => ({ ...prev, ...cloud.workoutOnboarding }));
+      }
     });
 
     // Real-time Firestore listeners (auto-cleaned up on unmount or user switch)
@@ -788,12 +853,21 @@ export default function ProfilePage() {
     dietary: activeDietChoice
   });
 
-  // Dynamic Workout & Muscle Training Plan (Diet & Fitness Goal Synchronized)
+  // Dynamic Workout & Muscle Training Plan (Diet, Onboarding & Fitness Goal Synchronized)
   const defaultRoutine = workoutPlannerService.getWeeklyWorkoutRoutine(
     activeGoal,
     activeDietChoice,
     workoutDays,
-    preferredWorkout
+    preferredWorkout,
+    workoutOnboarding,
+    { ...profile, dietPlan: activeDietChoice, selectedAllergies, selectedDislikes },
+    workoutTracker,
+    progressWellness
+  );
+  const splitProgression = workoutPlannerService.evaluateSplitProgression(
+    workoutOnboarding,
+    workoutTracker,
+    progressWellness
   );
   const [customAiRoutine, setCustomAiRoutine] = useState(null);
   const [isGeneratingAiWorkout, setIsGeneratingAiWorkout] = useState(false);
@@ -810,7 +884,11 @@ export default function ProfilePage() {
         workoutDays,
         preferredWorkout,
         weightKg: userWeight,
-        heightCm: userHeight
+        heightCm: userHeight,
+        onboarding: workoutOnboarding,
+        profile: { ...profile, dietPlan: activeDietChoice, selectedAllergies, selectedDislikes },
+        tracker: workoutTracker,
+        wellness: progressWellness
       });
       if (result?.routine) {
         setCustomAiRoutine(result.routine);
@@ -884,7 +962,18 @@ export default function ProfilePage() {
     foodDiaryEntries,
     groceryItems,
     gymStatus,
+    handleAcceptSplitRecommendation,
     handleAddDiaryEntry,
+    handleLogExercisePerformance,
+    handleRejectSplitRecommendation,
+    handleSaveSessionNote,
+    handleSaveWorkoutOnboarding,
+    handleSelectAlternative,
+    handleToggleSet,
+    selectedWorkoutDay,
+    setSelectedWorkoutDay,
+    splitProgression,
+    workoutOnboarding,
     handleAddGrocery,
     handleAddPantry,
     handleAddWater,

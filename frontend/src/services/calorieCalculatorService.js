@@ -604,26 +604,51 @@ export const calorieCalculatorService = {
 
   /**
    * Generate Daily Meal Timing Schedule: Morning, Lunch, and Dinner
+   * Matches ProfileOverviewSection's { title, timing, targetCal, badge, dishes[] } contract
    */
   getDailyTimingMealPlan(recipes = [], targetCalories = 2000, goal = 'Muscle Gain', profile = {}) {
-    if (!recipes || recipes.length === 0) return { morning: null, lunch: null, dinner: null };
+    const emptyPlan = {
+      morning: { title: 'Morning Breakfast', timing: '7:30 AM – 9:30 AM', targetCal: Math.round(targetCalories * 0.25), badge: 'Energy & Focus', dishes: [] },
+      lunch: { title: 'Afternoon Lunch', timing: '12:30 PM – 2:30 PM', targetCal: Math.round(targetCalories * 0.40), badge: 'Balanced Fuel', dishes: [] },
+      dinner: { title: 'Evening Dinner', timing: '7:00 PM – 9:00 PM', targetCal: Math.round(targetCalories * 0.35), badge: 'Light & Recovery', dishes: [] }
+    };
+    if (!Array.isArray(recipes) || recipes.length === 0) return emptyPlan;
+
     const matched = this.getCalorieMatchedDishes(recipes, targetCalories, goal, profile);
     const pool = matched.length >= 3 ? matched : recipes;
 
-    const findBest = (keywords, maxCal, excludeIds = []) => {
-      const candidate = pool.find(r => {
-        if (excludeIds.includes(r.id)) return false;
-        const text = `${r.title} ${r.category || ''}`.toLowerCase();
+    const pickDishes = (keywords, maxCal, usedIds, count = 2) => {
+      const picked = [];
+      for (const r of pool) {
+        if (usedIds.has(r.id)) continue;
+        const text = `${r.title || ''} ${r.category || ''}`.toLowerCase();
         const cal = Number(r.calories) || 400;
-        return keywords.some(k => text.includes(k)) && cal <= maxCal;
-      });
-      return candidate || pool.find(r => !excludeIds.includes(r.id)) || pool[0];
+        if (keywords.some((k) => text.includes(k)) && cal <= maxCal) {
+          picked.push(r);
+          usedIds.add(r.id);
+          if (picked.length >= count) break;
+        }
+      }
+      if (picked.length < count) {
+        for (const r of pool) {
+          if (usedIds.has(r.id)) continue;
+          picked.push(r);
+          usedIds.add(r.id);
+          if (picked.length >= count) break;
+        }
+      }
+      return picked;
     };
 
-    const morning = findBest(['breakfast', 'oats', 'toast', 'egg', 'poha', 'idli', 'chilla', 'smoothie', 'scramble', 'pancake'], Math.round(targetCalories * 0.35), []);
-    const lunch = findBest(['lunch', 'bowl', 'rice', 'salad', 'dal', 'chicken', 'paneer', 'biryani', 'curry', 'wrap'], Math.round(targetCalories * 0.45), [morning?.id]);
-    const dinner = findBest(['dinner', 'soup', 'grilled', 'tikka', 'khichdi', 'salad', 'fish', 'tofu', 'stir', 'steak'], Math.round(targetCalories * 0.40), [morning?.id, lunch?.id]);
+    const used = new Set();
+    const morningDishes = pickDishes(['breakfast', 'oats', 'toast', 'egg', 'poha', 'idli', 'chilla', 'smoothie', 'scramble', 'pancake'], Math.round(targetCalories * 0.35), used, 2);
+    const lunchDishes = pickDishes(['lunch', 'bowl', 'rice', 'salad', 'dal', 'chicken', 'paneer', 'biryani', 'curry', 'wrap'], Math.round(targetCalories * 0.45), used, 2);
+    const dinnerDishes = pickDishes(['dinner', 'soup', 'grilled', 'tikka', 'khichdi', 'salad', 'fish', 'tofu', 'stir', 'steak'], Math.round(targetCalories * 0.40), used, 2);
 
-    return { morning, lunch, dinner };
+    return {
+      morning: { ...emptyPlan.morning, dishes: morningDishes },
+      lunch: { ...emptyPlan.lunch, dishes: lunchDishes },
+      dinner: { ...emptyPlan.dinner, dishes: dinnerDishes }
+    };
   }
 };

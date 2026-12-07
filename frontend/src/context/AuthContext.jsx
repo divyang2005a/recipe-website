@@ -18,16 +18,26 @@ async function syncUserToFirebase(firebaseUser, providerOverride = null, nameOve
   if (!firebaseUser?.uid) return;
   const providerId = providerOverride || firebaseUser.providerData?.[0]?.providerId || 'password';
   const fallbackName = firebaseUser.email ? firebaseUser.email.split('@')[0] : 'NutriNest User';
-  const displayName = nameOverride || firebaseUser.displayName || fallbackName;
 
-  await firestoreService.saveProfile(firebaseUser.uid, {
+  const existing = await firestoreService.getProfile(firebaseUser.uid);
+  const payload = {
     uid: firebaseUser.uid,
-    email: firebaseUser.email || '',
-    displayName,
-    photoURL: firebaseUser.photoURL || '',
+    email: firebaseUser.email || existing?.email || '',
     authProvider: providerId,
     lastLoginAt: new Date().toISOString()
-  });
+  };
+
+  if (nameOverride) {
+    payload.displayName = nameOverride;
+  } else if (!existing?.displayName) {
+    payload.displayName = firebaseUser.displayName || fallbackName;
+  }
+
+  if (!existing?.photoURL && firebaseUser.photoURL) {
+    payload.photoURL = firebaseUser.photoURL;
+  }
+
+  await firestoreService.saveProfile(firebaseUser.uid, payload);
 }
 
 export function AuthProvider({ children }) {

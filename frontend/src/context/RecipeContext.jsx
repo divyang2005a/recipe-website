@@ -16,7 +16,7 @@ let _initialHydrationDone = false;
 let _userActedOnFavorites = false;
 
 export function RecipeProvider({ children }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [totalRecipes, setTotalRecipes] = useState(0);
@@ -56,38 +56,20 @@ export function RecipeProvider({ children }) {
     }
   });
 
-  // Debounced and guarded cloud save to prevent Firestore quota exhaustion
+  // Persist favorites to UID-scoped localStorage cache (cloud writes happen immediately on toggle)
   useEffect(() => {
+    if (authLoading) return;
     try {
       const storageKey = user ? `zaika_favorites_${user.uid}` : 'zaika_favorites';
       localStorage.setItem(storageKey, JSON.stringify(favorites));
     } catch (e) {
       console.error(e);
     }
-
-    // Mark that initial hydration is done on the FIRST call.
-    // Module-level flag survives StrictMode's double mount.
-    if (!_initialHydrationDone) {
-      _initialHydrationDone = true;
-      return;
-    }
-
-    // Only write to Firestore if the user explicitly toggled a favorite.
-    // This prevents auto-writes on page load, re-renders, or StrictMode double-mounts.
-    if (!_userActedOnFavorites) return;
-
-    // Debounced cloud write (5 s) so rapid toggles are batched.
-    const timeout = setTimeout(() => {
-      if (user?.uid) {
-        firestoreService.saveFavorites(favorites, user.uid);
-      }
-    }, 5000);
-
-    return () => clearTimeout(timeout);
-  }, [favorites, user?.uid]);
+  }, [favorites, user?.uid, authLoading]);
 
   // Listen to Firestore cloud updates & isolate data when user switches
   useEffect(() => {
+    if (authLoading) return;
     let isMounted = true;
     const favKey = user?.uid ? `zaika_favorites_${user.uid}` : 'zaika_favorites';
     const cookedKey = user?.uid ? `zaika_cooked_${user.uid}` : 'zaika_cooked';
@@ -109,18 +91,20 @@ export function RecipeProvider({ children }) {
     if (user?.uid) {
       firestoreService.getFavorites(user.uid).then((cloudFavorites) => {
         if (isMounted && Array.isArray(cloudFavorites)) {
-          setFavorites(prev => Array.from(new Set([...prev.map(String), ...cloudFavorites.map(String)])));
+          setFavorites(cloudFavorites);
+          try { localStorage.setItem(favKey, JSON.stringify(cloudFavorites)); } catch (_) {}
         }
       });
       firestoreService.getUserSubDoc(user.uid, 'history', 'cooked').then((cloudCooked) => {
         if (isMounted && Array.isArray(cloudCooked?.ids)) {
-          setCookedRecipes(prev => Array.from(new Set([...prev.map(String), ...cloudCooked.ids.map(String)])));
+          setCookedRecipes(cloudCooked.ids);
+          try { localStorage.setItem(cookedKey, JSON.stringify(cloudCooked.ids)); } catch (_) {}
         }
       });
     }
 
     return () => { isMounted = false; };
-  }, [user?.uid]);
+  }, [user?.uid, authLoading]);
 
   // Load recipes on initial mount
   useEffect(() => {
@@ -266,17 +250,16 @@ export function RecipeProvider({ children }) {
     }
   };
 
-  // Toggle favorite – mark that the user actually acted so cloud writes are allowed
+  // Toggle favorite – immediately persist to Firestore so refreshing never loses favorites
   const toggleFavorite = (recipeId) => {
-    _userActedOnFavorites = true;
     setFavorites(prev => {
       const id = String(recipeId);
       const exists = prev.some(f => String(f) === id);
-      if (exists) {
-        return prev.filter(f => String(f) !== id);
-      } else {
-        return [...prev, recipeId];
+      const next = exists ? prev.filter(f => String(f) !== id) : [...prev, recipeId];
+      if (user?.uid) {
+        firestoreService.saveFavorites(next, user.uid);
       }
+      return next;
     });
   };
 

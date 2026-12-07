@@ -29,9 +29,13 @@ service cloud.firestore {
       }
     }
     
-    // User favorites and temporary user data
+    // User favorites and per-user data
     match /user_data/{docId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if request.auth != null && (
+        docId == 'user_' + request.auth.uid + '_favorites' ||
+        (resource != null && resource.data.userId == request.auth.uid) ||
+        (request.resource != null && request.resource.data.userId == request.auth.uid)
+      );
     }
 
     // Community Recipe Posts (public read, authenticated write/update, owner delete)

@@ -80,7 +80,7 @@ function calcCompletion(profile) {
 }
 
 export function ProfileProvider({ children }) {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -99,8 +99,10 @@ export function ProfileProvider({ children }) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Load profile when user changes
+  // Load profile only after Firebase Auth has finished initializing
   useEffect(() => {
+    if (authLoading) return;
+    let isMounted = true;
     const targetUid = user?.uid || 'guest_user';
     setLoading(true);
 
@@ -108,15 +110,21 @@ export function ProfileProvider({ children }) {
     try {
       const stored = localStorage.getItem(localKey);
       if (stored) setProfile(JSON.parse(stored));
+      else setProfile(null);
     } catch (_) {}
 
     firestoreService.getProfile(targetUid).then((data) => {
+      if (!isMounted) return;
       if (data) {
         setProfile(prev => ({ ...(prev || {}), ...data }));
       }
       setLoading(false);
-    }).catch(() => setLoading(false));
-  }, [user?.uid]);
+    }).catch(() => {
+      if (isMounted) setLoading(false);
+    });
+
+    return () => { isMounted = false; };
+  }, [user?.uid, authLoading]);
 
   const updateProfile = async (updates) => {
     const targetUid = user?.uid || 'guest_user';

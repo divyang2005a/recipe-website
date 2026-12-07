@@ -121,9 +121,11 @@ const MEALS_TO_PLAN = [
 
 export default function ProfilePage() {
   const { profile, updateProfile, navigateToHome, profileCompletion, activeProfileTab, setActiveProfileTab } = useProfile();
-  const { user, logout } = useAuth();
+  const { user, loading: authLoading, logout } = useAuth();
   const { recipes, favorites, cookedRecipes, setSelectedRecipe, setIsFavoritesModalOpen, searchQuery } = useRecipes();
   const { theme, isDark } = useTheme();
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
 
   // Sidebar navigation selection (synced with ProfileContext)
   const sidebarSection = activeProfileTab || 'profile';
@@ -132,7 +134,8 @@ export default function ProfilePage() {
   // My Custom Created Recipes state
   const [myRecipesList, setMyRecipesList] = useState(() => {
     try {
-      const saved = localStorage.getItem('user_custom_recipes');
+      const customKey = user?.uid ? `user_custom_recipes_${user.uid}` : 'user_custom_recipes';
+      const saved = localStorage.getItem(customKey) || localStorage.getItem('user_custom_recipes');
       return saved ? JSON.parse(saved) : [
         {
           id: 'custom-1',
@@ -177,7 +180,8 @@ export default function ProfilePage() {
   // Weekly Meal Planner state
   const [mealPlanWeek, setMealPlanWeek] = useState(() => {
     try {
-      const saved = localStorage.getItem('user_meal_planner_week');
+      const planKey = user?.uid ? `user_meal_planner_week_${user.uid}` : 'user_meal_planner_week';
+      const saved = localStorage.getItem(planKey) || localStorage.getItem('user_meal_planner_week');
       return saved ? JSON.parse(saved) : {
         Monday: {
           Breakfast: 'Protein Oats with Berries & Almonds',
@@ -232,7 +236,8 @@ export default function ProfilePage() {
   // Meal Plan Completion Checklist (Done / Completed status per day & meal)
   const [completedMeals, setCompletedMeals] = useState(() => {
     try {
-      const saved = localStorage.getItem('user_completed_meals');
+      const compKey = user?.uid ? `user_completed_meals_${user.uid}` : 'user_completed_meals';
+      const saved = localStorage.getItem(compKey) || localStorage.getItem('user_completed_meals');
       return saved ? JSON.parse(saved) : {};
     } catch (_) {
       return {};
@@ -251,7 +256,8 @@ export default function ProfilePage() {
         [day]: nextDayMeals
       };
       try {
-        localStorage.setItem('user_completed_meals', JSON.stringify(updated));
+        const compKey = user?.uid ? `user_completed_meals_${user.uid}` : 'user_completed_meals';
+        localStorage.setItem(compKey, JSON.stringify(updated));
       } catch (_) {}
       if (user?.uid) {
         firestoreService.saveUserSubDoc(user.uid, 'mealPlans', 'weekly', { week: mealPlanWeek, completed: updated });
@@ -594,8 +600,12 @@ export default function ProfilePage() {
     const updated = [newDish, ...myRecipesList];
     setMyRecipesList(updated);
     try {
-      localStorage.setItem('user_custom_recipes', JSON.stringify(updated));
+      const customKey = user?.uid ? `user_custom_recipes_${user.uid}` : 'user_custom_recipes';
+      localStorage.setItem(customKey, JSON.stringify(updated));
     } catch (_) {}
+    if (user?.uid) {
+      firestoreService.saveUserSubDoc(user.uid, 'customRecipes', 'list', { recipes: updated });
+    }
 
     setNewRecipeTitle('');
     setNewRecipeDesc('');
@@ -612,7 +622,8 @@ export default function ProfilePage() {
         }
       };
       try {
-        localStorage.setItem('user_meal_planner_week', JSON.stringify(nextPlan));
+        const planKey = user?.uid ? `user_meal_planner_week_${user.uid}` : 'user_meal_planner_week';
+        localStorage.setItem(planKey, JSON.stringify(nextPlan));
       } catch (_) {}
       if (user?.uid) {
         firestoreService.saveUserSubDoc(user.uid, 'mealPlans', 'weekly', { week: nextPlan, completed: completedMeals });
@@ -678,36 +689,117 @@ export default function ProfilePage() {
       }
     });
 
-    if (!user?.uid) return () => { isMounted = false; };
+    if (authLoading || !user?.uid) return () => { isMounted = false; };
+
+    // Immediately re-hydrate UID-scoped local caches when user UID becomes available after refresh
+    setWorkoutTracker(workoutPlannerService.getWorkoutTracker(user.uid));
+    setWorkoutOnboarding(workoutPlannerService.getOnboardingConfig(user.uid));
+    setProgressWellness(workoutPlannerService.getProgressAndWellness(user.uid, userWeight));
+    setGroceryItems(groceryPantryService.getGroceryList(user.uid));
+    setPantryItems(groceryPantryService.getPantryItems(user.uid));
+    setBudgetConfig(groceryPantryService.getBudgetConfig(user.uid));
+    setWaterData(foodDiaryService.getWaterIntake(user.uid));
+    setFoodDiaryEntries(foodDiaryService.getFoodDiary(user.uid));
+    setScanHistory(advancedFeaturesService.getScanHistory(user.uid));
+    setNotifPrefs(advancedFeaturesService.getNotificationPrefs(user.uid));
+    setWearableState(advancedFeaturesService.getWearableState(user.uid));
+
+    setIsCloudSyncing(true);
     firestoreService.loadAllUserSubData(user.uid).then(cloud => {
-      if (!isMounted || !cloud) return;
-      if (cloud.mealPlans?.week) setMealPlanWeek(cloud.mealPlans.week);
-      if (cloud.mealPlans?.completed) setCompletedMeals(cloud.mealPlans.completed);
-      if (cloud.workoutLogs?.completedDays || cloud.workoutLogs?.completedExercises) setWorkoutTracker(cloud.workoutLogs);
-      if (cloud.fitness?.weightHistory) setProgressWellness(cloud.fitness);
-      if (Array.isArray(cloud.groceryList?.items)) setGroceryItems(cloud.groceryList.items);
-      if (Array.isArray(cloud.pantry?.items)) setPantryItems(cloud.pantry.items);
-      if (cloud.groceryBudget?.weeklyBudget) setBudgetConfig(cloud.groceryBudget);
-      if (cloud.waterIntake?.volumeMl !== undefined) setWaterData(cloud.waterIntake);
-      if (Array.isArray(cloud.foodDiary?.entries)) setFoodDiaryEntries(cloud.foodDiary.entries);
+      if (!isMounted) return;
+      setIsCloudSyncing(false);
+      if (!cloud) return;
+
+      if (cloud.mealPlans?.week) {
+        setMealPlanWeek(cloud.mealPlans.week);
+        try { localStorage.setItem(`user_meal_planner_week_${user.uid}`, JSON.stringify(cloud.mealPlans.week)); } catch (_) {}
+      }
+      if (cloud.mealPlans?.completed) {
+        setCompletedMeals(cloud.mealPlans.completed);
+        try { localStorage.setItem(`user_completed_meals_${user.uid}`, JSON.stringify(cloud.mealPlans.completed)); } catch (_) {}
+      }
+      if (cloud.workoutLogs) {
+        const mergedTracker = { ...workoutPlannerService.getWorkoutTracker(user.uid), ...cloud.workoutLogs };
+        setWorkoutTracker(mergedTracker);
+        workoutPlannerService.saveWorkoutTracker(user.uid, mergedTracker);
+      }
+      if (cloud.fitness?.weightHistory) {
+        setProgressWellness(cloud.fitness);
+        workoutPlannerService.updateWellness(user.uid, cloud.fitness);
+      }
+      if (Array.isArray(cloud.groceryList?.items)) {
+        setGroceryItems(cloud.groceryList.items);
+        try { localStorage.setItem(`user_grocery_${user.uid}`, JSON.stringify(cloud.groceryList.items)); } catch (_) {}
+      }
+      if (Array.isArray(cloud.pantry?.items)) {
+        setPantryItems(cloud.pantry.items);
+        try { localStorage.setItem(`user_pantry_${user.uid}`, JSON.stringify(cloud.pantry.items)); } catch (_) {}
+      }
+      if (cloud.groceryBudget?.weeklyBudget) {
+        setBudgetConfig(cloud.groceryBudget);
+        try { localStorage.setItem(`user_grocery_budget_${user.uid}`, JSON.stringify(cloud.groceryBudget)); } catch (_) {}
+      }
+      if (cloud.waterIntake?.volumeMl !== undefined) {
+        setWaterData(cloud.waterIntake);
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        try { localStorage.setItem(`user_water_${user.uid}_${today}`, JSON.stringify(cloud.waterIntake)); } catch (_) {}
+      }
+      if (Array.isArray(cloud.foodDiary?.entries)) {
+        setFoodDiaryEntries(cloud.foodDiary.entries);
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        try { localStorage.setItem(`user_food_diary_${user.uid}_${today}`, JSON.stringify(cloud.foodDiary.entries)); } catch (_) {}
+      }
       if (Array.isArray(cloud.foodScans?.history)) setScanHistory(cloud.foodScans.history);
       if (cloud.notifications?.mealReminders !== undefined) setNotifPrefs(cloud.notifications);
       if (cloud.wearables?.supportedPlatforms) setWearableState(cloud.wearables);
       if (cloud.aiWorkouts?.routine) setCustomAiRoutine(cloud.aiWorkouts.routine);
       if (cloud.workoutOnboarding?.completed !== undefined) {
-        setWorkoutOnboarding(prev => ({ ...prev, ...cloud.workoutOnboarding }));
+        const mergedOnb = workoutPlannerService.saveOnboardingConfig(user.uid, cloud.workoutOnboarding);
+        setWorkoutOnboarding(mergedOnb);
+      }
+      if (Array.isArray(cloud.customRecipes?.recipes)) {
+        setMyRecipesList(cloud.customRecipes.recipes);
+        try { localStorage.setItem(`user_custom_recipes_${user.uid}`, JSON.stringify(cloud.customRecipes.recipes)); } catch (_) {}
+      }
+      if (cloud.streak?.streakData) {
+        try { localStorage.setItem(`nutrinest_streak_${user.uid}`, JSON.stringify(cloud.streak.streakData)); } catch (_) {}
+      }
+      if (Array.isArray(cloud.streak?.tasks)) {
+        const today = new Date().toISOString().split('T')[0];
+        try { localStorage.setItem(`nutrinest_tasks_${user.uid}_${today}`, JSON.stringify(cloud.streak.tasks)); } catch (_) {}
+      }
+    }).catch((err) => {
+      if (isMounted) {
+        setIsCloudSyncing(false);
+        setSyncError(err?.message || 'Unable to sync with Firebase Cloud Firestore.');
       }
     });
 
     // Real-time Firestore listeners (auto-cleaned up on unmount or user switch)
     const unsubWorkout = firestoreService.subscribeUserSubDoc(user.uid, 'workoutLogs', 'tracker', (data) => {
-      if (isMounted && (data.completedDays || data.completedExercises)) setWorkoutTracker(data);
+      if (isMounted && data) {
+        const merged = { ...workoutPlannerService.getWorkoutTracker(user.uid), ...data };
+        setWorkoutTracker(merged);
+        workoutPlannerService.saveWorkoutTracker(user.uid, merged);
+      }
     });
     const unsubWater = firestoreService.subscribeUserSubDoc(user.uid, 'waterIntake', 'today', (data) => {
-      if (isMounted && data.volumeMl !== undefined) setWaterData(data);
+      if (isMounted && data.volumeMl !== undefined) {
+        setWaterData(data);
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        try { localStorage.setItem(`user_water_${user.uid}_${today}`, JSON.stringify(data)); } catch (_) {}
+      }
     });
     const unsubDiary = firestoreService.subscribeUserSubDoc(user.uid, 'foodDiary', 'today', (data) => {
-      if (isMounted && Array.isArray(data.entries)) setFoodDiaryEntries(data.entries);
+      if (isMounted && Array.isArray(data.entries)) {
+        setFoodDiaryEntries(data.entries);
+        const d = new Date();
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        try { localStorage.setItem(`user_food_diary_${user.uid}_${today}`, JSON.stringify(data.entries)); } catch (_) {}
+      }
     });
 
     return () => {
@@ -716,7 +808,7 @@ export default function ProfilePage() {
       unsubWater();
       unsubDiary();
     };
-  }, [user?.uid]);
+  }, [user?.uid, authLoading]);
 
   // Sync with stored user profile
   useEffect(() => {
@@ -1162,7 +1254,19 @@ export default function ProfilePage() {
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Home</span>
           </button>
+          {(authLoading || isCloudSyncing) && (
+            <span className="text-xs font-semibold" style={{ color: colors.secondaryText }}>
+              Syncing your Firebase data...
+            </span>
+          )}
         </div>
+
+        {syncError && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#EAA52C] bg-[#EAA52C]/15 px-4 py-2.5 text-xs">
+            <span>{syncError}</span>
+            <button type="button" onClick={() => setSyncError('')} className="font-bold underline">Dismiss</button>
+          </div>
+        )}
 
         {/* FULL-WIDTH MAIN WORKSPACE (Single Sidebar from App.jsx) */}
         <div className="space-y-6 profile-glass-scope">

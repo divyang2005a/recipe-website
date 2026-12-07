@@ -22,6 +22,25 @@ import { db } from './firebase';
 const DEFAULT_FAVORITES_DOC_ID = 'zaika_user_favorites';
 let isQuotaExceeded = false;
 
+/**
+ * Recursively strips `undefined` values before writing to Firestore
+ * (Firestore rejects any `setDoc` payload containing `undefined`).
+ */
+function sanitizeForFirestore(val) {
+  if (val === undefined) return null;
+  if (val === null || typeof val !== 'object') return val;
+  if (Array.isArray(val)) {
+    return val.map((item) => (item === undefined ? null : sanitizeForFirestore(item)));
+  }
+  const clean = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (v !== undefined) {
+      clean[k] = sanitizeForFirestore(v);
+    }
+  }
+  return clean;
+}
+
 // Suppress quota errors from the Firebase SDK's internal logger in the console.
 // The SDK uses console.error for resource-exhausted which floods DevTools.
 const _originalConsoleError = console.error;
@@ -96,7 +115,7 @@ export const firestoreService = {
       // 1. Save to users/{userId} (Full Phase 2 architecture)
       const userDocRef = doc(db, 'users', targetUid);
       const payload = {
-        ...data,
+        ...sanitizeForFirestore(data),
         updatedAt: serverTimestamp()
       };
       await setDoc(userDocRef, payload, { merge: true });
@@ -160,6 +179,7 @@ export const firestoreService = {
       } else {
         console.warn('Firestore getFavorites notice:', err.message);
       }
+      return null;
     }
     return [];
   },
@@ -262,7 +282,7 @@ export const firestoreService = {
     try {
       const ref = doc(db, 'users', uid, subcollection, docId);
       await setDoc(ref, {
-        ...payload,
+        ...sanitizeForFirestore(payload),
         updatedAt: serverTimestamp()
       }, { merge: true });
       return { success: true, source: 'firestore' };
@@ -304,7 +324,9 @@ export const firestoreService = {
       ['notifications', 'prefs'],
       ['wearables', 'state'],
       ['aiWorkouts', 'latest'],
-      ['workoutOnboarding', 'config']
+      ['workoutOnboarding', 'config'],
+      ['customRecipes', 'list'],
+      ['streak', 'daily']
     ];
     const results = await Promise.allSettled(
       keys.map(([sub, id]) => this.getUserSubDoc(uid, sub, id))

@@ -296,6 +296,8 @@ export default function ProfilePage() {
   const [foodDiaryEntries, setFoodDiaryEntries] = useState(() => foodDiaryService.getFoodDiary(user?.uid));
   const [newDiaryMeal, setNewDiaryMeal] = useState('Breakfast');
   const [newDiaryDish, setNewDiaryDish] = useState('');
+  const [newDiaryQty, setNewDiaryQty] = useState('1');
+  const [newDiaryUnit, setNewDiaryUnit] = useState('serving');
   const [newDiaryCal, setNewDiaryCal] = useState('');
   const [newDiaryProtein, setNewDiaryProtein] = useState('');
   const [newDiaryCarbs, setNewDiaryCarbs] = useState('');
@@ -557,19 +559,30 @@ export default function ProfilePage() {
       user?.uid,
       newDiaryMeal,
       newDiaryDish,
-      newDiaryCal || 350,
-      newDiaryProtein || 20,
-      newDiaryCarbs || 40,
-      newDiaryFat || 12,
-      newDiaryFiber || 5
+      newDiaryCal,
+      newDiaryProtein,
+      newDiaryCarbs,
+      newDiaryFat,
+      newDiaryFiber,
+      parseFloat(newDiaryQty) || 1,
+      newDiaryUnit || 'serving'
     );
+    if (!updated) return;
     setFoodDiaryEntries(updated);
     setNewDiaryDish('');
+    setNewDiaryQty('1');
+    setNewDiaryUnit('serving');
     setNewDiaryCal('');
     setNewDiaryProtein('');
     setNewDiaryCarbs('');
     setNewDiaryFat('');
     setNewDiaryFiber('');
+    if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'foodDiary', 'today', { entries: updated });
+  };
+
+  const handleUpdateDiaryEntryQty = (id, newQty) => {
+    const updated = foodDiaryService.updateMealEntryQuantity(user?.uid, id, newQty);
+    setFoodDiaryEntries(updated);
     if (user?.uid) firestoreService.saveUserSubDoc(user.uid, 'foodDiary', 'today', { entries: updated });
   };
 
@@ -927,9 +940,10 @@ export default function ProfilePage() {
 
   const userBmr = calorieCalculatorService.calculateBMR(userWeight, userHeight, userAge, userGender);
   const userTdee = calorieCalculatorService.calculateTDEE(userBmr, activityLevel);
-  const baseTargetCalories = calorieCalculatorService.calculateTargetCalories(userTdee, activeGoal);
+  const baseTargetCalories = calorieCalculatorService.calculateTargetCalories(userTdee, activeGoal, userGender);
   const targetCalories = baseTargetCalories + (searchIntent?.calorieModifier || 0);
   const targetMacros = calorieCalculatorService.calculateMacros(targetCalories, userWeight, activeGoal);
+  const missingProfileFields = calorieCalculatorService.getMissingProfileFields(profile);
 
   // Calorie & Diet Target Matched Dishes (Weight, Height, Age, Fitness Goal personalized)
   const calorieMatchedDishes = calorieCalculatorService.getCalorieMatchedDishes(recipes, targetCalories, activeGoal, {
@@ -1087,7 +1101,13 @@ export default function ProfilePage() {
     handleToggleExercise,
     handleToggleGrocery,
     handleToggleMealDone,
+    handleUpdateDiaryEntryQty,
     handleUpdateMeal,
+    missingProfileFields,
+    newDiaryQty,
+    newDiaryUnit,
+    setNewDiaryQty,
+    setNewDiaryUnit,
     handleUpdateWellness,
     isCoachLoading,
     isDark,

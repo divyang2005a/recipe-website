@@ -27,18 +27,24 @@ export default function NutritionDiarySection({ ctx }) {
     handleAddDiaryEntry,
     handleAddWater,
     handleDeleteDiaryEntry,
+    handleUpdateDiaryEntryQty,
     handleRemoveWater,
     handleSetWaterGoal,
+    missingProfileFields,
     newDiaryCal,
     newDiaryCarbs,
     newDiaryDish,
     newDiaryMeal,
     newDiaryProtein,
+    newDiaryQty,
+    newDiaryUnit,
     setNewDiaryCal,
     setNewDiaryCarbs,
     setNewDiaryDish,
     setNewDiaryMeal,
     setNewDiaryProtein,
+    setNewDiaryQty,
+    setNewDiaryUnit,
     targetCalories,
     targetMacros,
     waterData,
@@ -450,15 +456,16 @@ export default function NutritionDiarySection({ ctx }) {
                           className="mt-1 text-[10px]"
                           style={{ color: colors.secondaryText }}
                         >
-                          P: {entry.protein ?? 0}g
-                          {' · '}
-                          C: {entry.carbs ?? 0}g
-                          {' · '}
-                          F: {entry.fat ?? 0}g
+                          {entry.portion || '1 serving'} · P: {entry.protein ?? 0}g · C: {entry.carbs ?? 0}g · F: {entry.fat ?? 0}g · Fiber: {entry.fiber ?? 0}g
+                          {entry.nutritionSource && (
+                            <span className="ml-2 font-bold" style={{ color: entry.nutritionSource === 'verified' ? '#3F7D58' : colors.primary }}>
+                              ({entry.nutritionSource === 'verified' ? 'USDA Verified' : entry.nutritionSource === 'manual' ? 'Manual' : 'Estimated'})
+                            </span>
+                          )}
                         </p>
                       </div>
 
-                      <div className="shrink-0 text-right">
+                      <div className="shrink-0 text-right space-y-1">
                         <p
                           className="text-sm font-black"
                           style={{ color: colors.primary }}
@@ -466,15 +473,39 @@ export default function NutritionDiarySection({ ctx }) {
                           {entry.calories} kcal
                         </p>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteDiaryEntry(entry.id)}
-                          className="mt-2 rounded-lg p-1.5 transition-colors hover:bg-red-500/10"
-                          style={{ color: colors.secondaryText }}
-                          title="Delete meal"
-                        >
-                          <Trash2 size={15} />
-                        </button>
+                        <div className="flex items-center justify-end gap-1">
+                          {handleUpdateDiaryEntryQty && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateDiaryEntryQty(entry.id, Math.max(0.5, (parseFloat(entry.quantity) || 1) - 0.5))}
+                                className="rounded border px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ borderColor: colors.cardBorder, color: colors.text }}
+                                title="Decrease quantity"
+                              >
+                                -
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateDiaryEntryQty(entry.id, (parseFloat(entry.quantity) || 1) + 0.5)}
+                                className="rounded border px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ borderColor: colors.cardBorder, color: colors.text }}
+                                title="Increase quantity"
+                              >
+                                +
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDiaryEntry(entry.id)}
+                            className="rounded-lg p-1 transition-colors hover:bg-red-500/10"
+                            style={{ color: colors.secondaryText }}
+                            title="Delete meal"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -595,22 +626,59 @@ export default function NutritionDiarySection({ ctx }) {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider"
+                    style={{ color: colors.secondaryText }}
+                  >
+                    Quantity
+                  </label>
+                  <input
+                    min="0.1"
+                    step="0.5"
+                    type="number"
+                    value={newDiaryQty ?? '1'}
+                    onChange={(e) => setNewDiaryQty && setNewDiaryQty(e.target.value)}
+                    className={inputClass}
+                    style={inputStyle}
+                  />
+                </div>
+                <div>
+                  <label
+                    className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider"
+                    style={{ color: colors.secondaryText }}
+                  >
+                    Unit
+                  </label>
+                  <select
+                    value={newDiaryUnit ?? 'serving'}
+                    onChange={(e) => setNewDiaryUnit && setNewDiaryUnit(e.target.value)}
+                    className={inputClass}
+                    style={inputStyle}
+                  >
+                    {['serving', 'g', 'kg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'piece', 'slice'].map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label
                     className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider"
                     style={{ color: colors.secondaryText }}
                   >
-                    Calories
+                    Calories (auto if blank)
                   </label>
 
                   <input
-                    required
                     min="0"
                     type="number"
                     value={newDiaryCal}
                     onChange={(e) => setNewDiaryCal(e.target.value)}
-                    placeholder="kcal"
+                    placeholder="Auto USDA"
                     className={inputClass}
                     style={inputStyle}
                   />
@@ -625,12 +693,11 @@ export default function NutritionDiarySection({ ctx }) {
                   </label>
 
                   <input
-                    required
                     min="0"
                     type="number"
                     value={newDiaryProtein}
                     onChange={(e) => setNewDiaryProtein(e.target.value)}
-                    placeholder="grams"
+                    placeholder="Auto g"
                     className={inputClass}
                     style={inputStyle}
                   />
@@ -645,17 +712,21 @@ export default function NutritionDiarySection({ ctx }) {
                   </label>
 
                   <input
-                    required
                     min="0"
                     type="number"
                     value={newDiaryCarbs}
                     onChange={(e) => setNewDiaryCarbs(e.target.value)}
-                    placeholder="grams"
+                    placeholder="Auto g"
                     className={inputClass}
                     style={inputStyle}
                   />
                 </div>
               </div>
+              {missingProfileFields?.length > 0 && (
+                <p className="text-[11px]" style={{ color: colors.secondaryText }}>
+                  Tip: Complete {missingProfileFields.join(', ')} in Profile for exact Mifflin-St Jeor calorie targets.
+                </p>
+              )}
 
               <button
                 type="submit"

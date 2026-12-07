@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import {
   X, Heart, Clock, Users, Flame, ChefHat,
   Check, Printer, Share2, Sparkles,
@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { culinaryImageService } from '../services/culinaryImageService';
 import { userStreakService } from '../services/userStreakService';
+import { calorieCalculatorService } from '../services/calorieCalculatorService';
 import CookingTimer from './CookingTimer';
 import FocusCookingMode from './FocusCookingMode';
 import NearbyPlacesFinder from './NearbyPlacesFinder';
@@ -291,14 +292,20 @@ export default function RecipeDetailModal() {
     divider: '#C2D4D3'
   };
 
-  // Nutrition Facts calculation
-  const baseNutrition = selectedRecipe?.nutrition || {
-    calories: selectedRecipe?.calories || 380,
-    fat: '14g',
-    carbs: '28g',
-    protein: selectedRecipe?.protein || '18g',
-    fiber: '4g',
-    sodium: '420mg'
+  // Unified Ingredient-Based Nutrition Calculation
+  const calcNutrition = useMemo(
+    () => calorieCalculatorService.calculateRecipeNutrition(selectedRecipe, servings),
+    [selectedRecipe, servings]
+  );
+
+  const baseNutrition = {
+    calories: calcNutrition?.perServing?.calories ?? selectedRecipe?.calories ?? 0,
+    fat: `${calcNutrition?.perServing?.fat ?? 0}g`,
+    carbs: `${calcNutrition?.perServing?.carbs ?? 0}g`,
+    protein: `${calcNutrition?.perServing?.protein ?? 0}g`,
+    fiber: `${calcNutrition?.perServing?.fiber ?? 0}g`,
+    sugar: `${calcNutrition?.perServing?.sugar ?? 0}g`,
+    sodium: `${calcNutrition?.perServing?.sodiumMg ?? 0}mg`
   };
 
   const getScaledNutrient = (valStr) => {
@@ -976,22 +983,31 @@ export default function RecipeDetailModal() {
                         Nutrition Facts
                       </h3>
                       <p className="text-[11px]" style={{ color: colors.secondaryText }}>
-                        Scaled for {servings} {servings === 1 ? 'serving' : 'servings'}
+                        {calcNutrition?.perServing?.calories || baseNutrition.calories} kcal/serving · Total for {servings} {servings === 1 ? 'serving' : 'servings'}
                       </p>
+                      <span
+                        className="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: calcNutrition?.dataQuality === 'verified' ? 'rgba(63,125,88,0.16)' : 'rgba(234,165,44,0.16)',
+                          color: calcNutrition?.dataQuality === 'verified' ? '#3F7D58' : '#EAA52C'
+                        }}
+                      >
+                        {calcNutrition?.sourceLabel || 'Estimated'}
+                      </span>
                     </div>
                     <span className="text-xl font-bold font-mono" style={{ color: colors.primary }}>
-                      {Math.round((baseNutrition.calories || 380) * (servings / baseServings))} kcal
+                      {calcNutrition?.scaledTotal?.calories ?? Math.round((baseNutrition.calories || 0) * (servings / baseServings))} kcal
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                     {[
-                      { label: 'Protein', value: getScaledNutrient(baseNutrition.protein || '18g'), accent: '#71866A' },
-                      { label: 'Carbs', value: getScaledNutrient(baseNutrition.carbs || '28g'), accent: '#7A3B48' },
-                      { label: 'Total Fat', value: getScaledNutrient(baseNutrition.fat || '14g'), accent: '#8C7A9B' },
-                      { label: 'Fiber', value: getScaledNutrient(baseNutrition.fiber || '4g'), accent: '#4F8058' },
-                      { label: 'Sodium', value: getScaledNutrient(baseNutrition.sodium || '420mg'), accent: colors.primary },
-                      { label: 'Servings', value: `${servings}`, accent: colors.secondaryText },
+                      { label: 'Protein', value: `${calcNutrition?.scaledTotal?.protein ?? 0}g`, accent: '#71866A' },
+                      { label: 'Carbs', value: `${calcNutrition?.scaledTotal?.carbs ?? 0}g`, accent: '#7A3B48' },
+                      { label: 'Total Fat', value: `${calcNutrition?.scaledTotal?.fat ?? 0}g`, accent: '#8C7A9B' },
+                      { label: 'Fiber', value: `${calcNutrition?.scaledTotal?.fiber ?? 0}g`, accent: '#4F8058' },
+                      { label: 'Sugar', value: `${calcNutrition?.scaledTotal?.sugar ?? 0}g`, accent: '#B94A34' },
+                      { label: 'Sodium', value: `${calcNutrition?.scaledTotal?.sodiumMg ?? 0}mg`, accent: colors.primary },
                     ].map((item) => (
                       <div
                         key={item.label}

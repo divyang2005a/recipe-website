@@ -732,7 +732,11 @@ export default function ProfilePage() {
         try { localStorage.setItem(`user_completed_meals_${user.uid}`, JSON.stringify(cloud.mealPlans.completed)); } catch (_) {}
       }
       if (cloud.workoutLogs) {
-        const mergedTracker = { ...workoutPlannerService.getWorkoutTracker(user.uid), ...cloud.workoutLogs };
+        const mergedTracker = {
+          ...workoutPlannerService.getWorkoutTracker(user.uid),
+          ...cloud.workoutLogs,
+          completedDays: workoutPlannerService.normalizeCompletedDays(cloud.workoutLogs.completedDays)
+        };
         setWorkoutTracker(mergedTracker);
         workoutPlannerService.saveWorkoutTracker(user.uid, mergedTracker);
       }
@@ -793,7 +797,11 @@ export default function ProfilePage() {
     // Real-time Firestore listeners (auto-cleaned up on unmount or user switch)
     const unsubWorkout = firestoreService.subscribeUserSubDoc(user.uid, 'workoutLogs', 'tracker', (data) => {
       if (isMounted && data) {
-        const merged = { ...workoutPlannerService.getWorkoutTracker(user.uid), ...data };
+        const merged = {
+          ...workoutPlannerService.getWorkoutTracker(user.uid),
+          ...data,
+          completedDays: workoutPlannerService.normalizeCompletedDays(data.completedDays)
+        };
         setWorkoutTracker(merged);
         workoutPlannerService.saveWorkoutTracker(user.uid, merged);
       }

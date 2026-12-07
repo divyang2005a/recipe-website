@@ -113,7 +113,9 @@ export const advancedFeaturesService = {
    * 3. CHALLENGES & ACHIEVEMENTS (Real data-driven, never fabricated)
    */
   getChallengesAndBadges(streakData = {}, workoutTracker = {}, waterData = {}, foodDiary = []) {
-    const completedDaysCount = Object.values(workoutTracker?.completedDays || {}).filter(d => d.completed).length;
+    const completedDaysCount = Array.isArray(workoutTracker?.completedDays)
+      ? workoutTracker.completedDays.length
+      : Object.values(workoutTracker?.completedDays || {}).filter(d => d === true || d?.completed).length;
     const totalPRs = Object.keys(workoutTracker?.personalRecords || {}).length;
     const waterGoalHit = (waterData?.glasses || 0) >= (waterData?.targetGlasses || 10);
 

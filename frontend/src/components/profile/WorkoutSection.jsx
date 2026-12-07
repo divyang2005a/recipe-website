@@ -134,7 +134,8 @@ export default function WorkoutSection({ ctx }) {
   const schedule = workoutRoutine?.schedule || [];
   const trainingDays = schedule.filter((d) => d.status === 'training');
   const totalDays = trainingDays.length || 1;
-  const completedDaysCount = (workoutTracker?.completedDays || []).filter((d) =>
+  const completedDaysList = workoutPlannerService.normalizeCompletedDays(workoutTracker?.completedDays);
+  const completedDaysCount = completedDaysList.filter((d) =>
     trainingDays.some((td) => td.day === d)
   ).length;
   const completedExercisesCount = Object.keys(workoutTracker?.completedExercises || {}).length;
@@ -323,11 +324,11 @@ export default function WorkoutSection({ ctx }) {
           {wizardStep === 2 && (
             <div className="mt-6 space-y-4">
               <h3 className="text-lg font-bold">2. What is your training experience level?</h3>
-              {(workoutTracker?.completedDays?.length || 0) > 0 && (
+              {completedDaysList.length > 0 && (
                 <div className="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs" style={softCardStyle}>
                   <Info size={14} style={{ color: colors.primary }} />
                   <span>
-                    We see <strong>{workoutTracker.completedDays.length}</strong> completed sessions in your training history — we will factor this in automatically.
+                    We see <strong>{completedDaysList.length}</strong> completed sessions in your training history — we will factor this in automatically.
                   </span>
                 </div>
               )}
@@ -870,7 +871,7 @@ export default function WorkoutSection({ ctx }) {
             <div className="flex items-stretch gap-2 overflow-x-auto pb-2">
               {schedule.map((slot, idx) => {
                 const isSelected = activeDayObj?.day === slot.day;
-                const isDone = (workoutTracker?.completedDays || []).includes(slot.day);
+                const isDone = completedDaysList.includes(slot.day);
                 const isInProgress = Boolean(workoutTracker?.inProgressDays?.[slot.day]);
                 const isRest = slot.status !== 'training';
 
@@ -932,7 +933,7 @@ export default function WorkoutSection({ ctx }) {
                     <span className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.primary }}>
                       {activeDayObj.day}
                     </span>
-                    {workoutTracker?.inProgressDays?.[activeDayObj.day] && !(workoutTracker?.completedDays || []).includes(activeDayObj.day) && (
+                    {workoutTracker?.inProgressDays?.[activeDayObj.day] && !completedDaysList.includes(activeDayObj.day) && (
                       <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: `${colors.primary}22`, color: colors.primary }}>
                         In Progress — Resume Session
                       </span>
@@ -948,13 +949,13 @@ export default function WorkoutSection({ ctx }) {
                     onClick={() => handleCompleteWorkoutDay(activeDayObj.day, activeDayObj.muscleGroup)}
                     className="flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white shrink-0"
                     style={{
-                      backgroundColor: (workoutTracker?.completedDays || []).includes(activeDayObj.day)
+                      backgroundColor: completedDaysList.includes(activeDayObj.day)
                         ? '#3F7D58'
                         : colors.primary
                     }}
                   >
                     <Check size={15} />
-                    {(workoutTracker?.completedDays || []).includes(activeDayObj.day)
+                    {completedDaysList.includes(activeDayObj.day)
                       ? 'Session Completed'
                       : 'Finish & Mark Day Complete'}
                   </button>

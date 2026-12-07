@@ -192,7 +192,7 @@ export default function ProfileOverviewSection({ ctx }) {
                             🍳 {cookedRecipes?.length || 0} Cooked
                           </span>
                           <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-500">
-                            🏋️ {Object.values(workoutTracker.completedDays || {}).filter(d => d.completed).length}/7 Workouts
+                            🏋️ {Array.isArray(workoutTracker?.completedDays) ? workoutTracker.completedDays.length : Object.values(workoutTracker?.completedDays || {}).filter(d => d === true || d?.completed).length}/7 Workouts
                           </span>
                         </div>
                       </div>

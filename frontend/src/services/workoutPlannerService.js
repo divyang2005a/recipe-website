@@ -1455,6 +1455,16 @@ export const workoutPlannerService = {
   // =========================================================
   // 6. WORKOUT TRACKER, SETS, LOGS & ALTERNATIVES
   // =========================================================
+  normalizeCompletedDays: (cd) => {
+    if (Array.isArray(cd)) return cd;
+    if (cd && typeof cd === 'object') {
+      return Object.entries(cd)
+        .filter(([, v]) => v === true || v?.completed)
+        .map(([k]) => k);
+    }
+    return [];
+  },
+
   getWorkoutTracker: (uid) => {
     const key = uid ? `user_workout_tracker_${uid}` : 'user_workout_tracker_guest';
     const empty = {
@@ -1470,7 +1480,15 @@ export const workoutPlannerService = {
     };
     try {
       const saved = localStorage.getItem(key);
-      if (saved) return { ...empty, ...JSON.parse(saved) };
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...empty,
+          ...parsed,
+          completedDays: workoutPlannerService.normalizeCompletedDays(parsed?.completedDays),
+          history: Array.isArray(parsed?.history) ? parsed.history : []
+        };
+      }
     } catch (_) {}
     return empty;
   },
@@ -1593,7 +1611,7 @@ export const workoutPlannerService = {
 
   markDayWorkoutCompleted: (uid, day, muscleGroup, durationMin = 45) => {
     const tracker = workoutPlannerService.getWorkoutTracker(uid);
-    if (!tracker.completedDays) tracker.completedDays = [];
+    tracker.completedDays = workoutPlannerService.normalizeCompletedDays(tracker.completedDays);
     if (!tracker.completedDays.includes(day)) {
       tracker.completedDays.push(day);
     }

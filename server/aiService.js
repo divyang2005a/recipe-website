@@ -212,6 +212,14 @@ async function queryOllamaLocal(prompt, isJson = true) {
 // ─── Check & Auto-start Local Ollama ─────────────────────────────────────────
 async function ensureLocalOllamaRunning() {
   const baseUrl = process.env.OLLAMA_LOCAL_URL || 'http://localhost:11434';
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const isLocalHost = baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1');
+
+  // On Vercel/serverless, localhost:11434 is not the user's machine; skip local spawn
+  if (isServerless && isLocalHost) {
+    return false;
+  }
+
   try {
     const res = await fetch(`${baseUrl}/api/tags`, { signal: AbortSignal.timeout(2000) });
     if (res.ok) {
@@ -219,6 +227,7 @@ async function ensureLocalOllamaRunning() {
       return Array.isArray(data.models) && data.models.length > 0;
     }
   } catch (e) {
+    if (isServerless) return false;
     try {
       console.log('[Ollama AI] Auto-launching `ollama serve` in background...');
       const child = spawn('ollama', ['serve'], { detached: true, stdio: 'ignore' });

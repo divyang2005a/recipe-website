@@ -1,5 +1,6 @@
 import { masterRecipes500 } from '../data/masterRecipes500';
 import { chefAiService } from './chefAiService';
+import { personalizationEngine } from './personalizationEngine';
 
 export const PAGE_SIZE = 24;
 
@@ -82,21 +83,15 @@ export const recipeApiService = {
       });
     }
 
-    // Filter by Dietary (Vegetarian / Non-Vegetarian / Vegan)
+    // Filter by Dietary using centralized ingredient-level validator
     if (dietary && dietary !== 'All') {
-      const dietLow = dietary.toLowerCase();
       filtered = filtered.filter(r => {
+        const dietLow = dietary.toLowerCase();
         const rDiet = (r.dietary || '').toLowerCase();
-        if (dietLow === 'vegetarian') {
-          return rDiet === 'vegetarian' || rDiet === 'vegan';
+        if (dietLow === 'non-vegetarian' || dietLow === 'non-veg') {
+          return rDiet.includes('non-veg') || !personalizationEngine.evaluateRecipeSafety(r, { dietary: 'Vegetarian' }).isSafe;
         }
-        if (dietLow === 'vegan') {
-          return rDiet === 'vegan' || (!r.ingredients?.some(i => /meat|chicken|fish|egg|paneer|milk|ghee|butter|cheese/i.test(i.item)));
-        }
-        if (dietLow === 'non-vegetarian') {
-          return rDiet === 'non-vegetarian' || rDiet === 'non-veg';
-        }
-        return rDiet === dietLow;
+        return personalizationEngine.evaluateRecipeSafety(r, { dietary }).isSafe;
       });
     }
 

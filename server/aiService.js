@@ -92,10 +92,14 @@ function cleanJsonText(text) {
 
 // ─── Recipe Prompt Helper ────────────────────────────────────────────────────
 function getRecipePrompt(dishQuery, options = {}) {
+  const allergies = Array.isArray(options.allergies) && options.allergies.length > 0 ? options.allergies.join(', ') : '';
+  const dislikes = Array.isArray(options.dislikes) && options.dislikes.length > 0 ? options.dislikes.join(', ') : '';
   return `You are an elite Michelin-star Executive Chef and Nutritional Scientist.
 Create a complete, authentic, beginner-friendly culinary recipe for: "${dishQuery}".
-${options.dietary ? `Dietary restriction: ${options.dietary}.` : ''}
+${options.dietary ? `Dietary restriction: ${options.dietary} (strictly check broths, sauces, and hidden ingredients).` : ''}
 ${options.cuisine ? `Cuisine style: ${options.cuisine}.` : ''}
+${allergies ? `Strictly exclude allergens: ${allergies}.` : ''}
+${dislikes ? `Exclude disliked ingredients: ${dislikes}.` : ''}
 
 Return ONLY a valid JSON object strictly matching this schema (no extra text, no markdown backticks):
 {

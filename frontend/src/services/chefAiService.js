@@ -5,11 +5,17 @@
  */
 import { culinaryImageService } from './culinaryImageService';
 import { firestoreService } from './firestoreService';
+import { personalizationEngine } from './personalizationEngine';
 
-// In-memory + LocalStorage AI recipe cache
-function getCachedAiRecipe(query) {
+function buildCacheKey(query, options = {}) {
+  const dietSig = `${options.dietary || options.dietPlan || 'any'}_${(options.selectedAllergies || options.allergies || []).join(',')}`.toLowerCase();
+  return `zaika_ai_${query.trim().toLowerCase()}__${dietSig}`;
+}
+
+// In-memory + LocalStorage AI recipe cache (scoped by dietary & allergy restrictions)
+function getCachedAiRecipe(query, options = {}) {
   try {
-    const key = `zaika_ai_${query.trim().toLowerCase()}`;
+    const key = buildCacheKey(query, options);
     const cached = localStorage.getItem(key);
     if (cached) {
       const parsed = JSON.parse(cached);
@@ -34,9 +40,9 @@ function getCachedAiRecipe(query) {
   return null;
 }
 
-function saveCachedAiRecipe(query, recipe) {
+function saveCachedAiRecipe(query, recipe, options = {}) {
   try {
-    const key = `zaika_ai_${query.trim().toLowerCase()}`;
+    const key = buildCacheKey(query, options);
     localStorage.setItem(key, JSON.stringify(recipe));
     // Asynchronously backup to Firestore database
     firestoreService.saveRecipe(recipe);
@@ -55,29 +61,31 @@ export const chefAiService = {
     const query = userQuery.trim();
 
     // 1. Check client-side cache first for instant response
-    const cached = getCachedAiRecipe(query);
+    const cached = getCachedAiRecipe(query, options);
     if (cached) return cached;
 
     // 2. Query Ollama AI via backend (/api/generate-recipe)
     try {
       const serverRecipe = await this.queryServerAI(query, options);
       if (serverRecipe && serverRecipe.title) {
-        // Guarantee authentic matching food image for the exact dish
-        serverRecipe.image_url = culinaryImageService.getRealisticFoodImage(
-          serverRecipe.title,
-          serverRecipe.category,
-          serverRecipe.cuisine
-        );
-        saveCachedAiRecipe(query, serverRecipe);
-        return serverRecipe;
+        const safety = personalizationEngine.evaluateRecipeSafety(serverRecipe, options);
+        if (safety.isSafe) {
+          serverRecipe.image_url = culinaryImageService.getRealisticFoodImage(
+            serverRecipe.title,
+            serverRecipe.category,
+            serverRecipe.cuisine
+          );
+          saveCachedAiRecipe(query, serverRecipe, options);
+          return serverRecipe;
+        }
       }
     } catch (err) {
       console.warn('Ollama server-side AI notice, using smart synthesizer fallback:', err.message);
     }
 
-    // 3. Autonomous Culinary AI Synthesizer (Zero network failure guarantee)
+    // 3. Authentic International & Dietary Adaptation Engine + Fallback Synthesizer
     const synthesized = this.synthesizeRecipeLocally(query, options);
-    saveCachedAiRecipe(query, synthesized);
+    saveCachedAiRecipe(query, synthesized, options);
     return synthesized;
   },
 
@@ -95,8 +103,10 @@ export const chefAiService = {
       },
       body: JSON.stringify({
         query: dishQuery,
-        dietary: options.dietary,
-        cuisine: options.cuisine
+        dietary: options.dietary || options.dietPlan,
+        cuisine: options.cuisine,
+        allergies: options.selectedAllergies || options.allergies || [],
+        dislikes: options.selectedDislikes || options.dislikes || []
       }),
       signal: controller.signal
     });
@@ -196,6 +206,20 @@ export const chefAiService = {
    * Autonomous Deep Culinary Synthesizer
    */
   synthesizeRecipeLocally(query, options = {}) {
+    const authenticAdapted = personalizationEngine.buildAuthenticAdaptedRecipe(query, options);
+    if (authenticAdapted) {
+      return {
+        ...authenticAdapted,
+        image_url: culinaryImageService.getRealisticFoodImage(query, authenticAdapted.category, authenticAdapted.cuisine),
+        chef_tip: authenticAdapted.is_dietary_adaptation
+          ? `${authenticAdapted.adaptation_label} while preserving ${authenticAdapted.cuisine} flavor.`
+          : `Authentic ${authenticAdapted.cuisine} preparation.`,
+        rating: 4.9,
+        reviews_count: 1,
+        reviews: []
+      };
+    }
+
     const q = query.toLowerCase();
 
     // Detect dietary

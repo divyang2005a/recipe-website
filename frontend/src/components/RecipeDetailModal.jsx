@@ -785,6 +785,24 @@ export default function RecipeDetailModal() {
                   className="lg:col-span-5 rounded-2xl border p-5 shadow-sm space-y-4"
                   style={{ backgroundColor: colors.card, borderColor: colors.cardBorder }}
                 >
+                  {selectedRecipe.is_dietary_adaptation && Array.isArray(selectedRecipe.adaptations) && selectedRecipe.adaptations.length > 0 && (
+                    <div
+                      className="rounded-xl border p-3 text-xs space-y-1.5"
+                      style={{ backgroundColor: colors.innerSurface, borderColor: colors.primary }}
+                    >
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider" style={{ color: colors.primary }}>
+                        {selectedRecipe.adaptation_label || 'Dietary Adaptation'}
+                      </p>
+                      <ul className="space-y-1" style={{ color: colors.secondaryText }}>
+                        {selectedRecipe.adaptations.map((ad, idx) => (
+                          <li key={idx}>
+                            <strong style={{ color: colors.text }}>{ad.original}</strong> → {ad.replacement} <span className="opacity-75">({ad.reason})</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: colors.divider }}>
                     <div>
                       <h2 className="font-serif text-lg font-semibold" style={{ color: colors.text }}>

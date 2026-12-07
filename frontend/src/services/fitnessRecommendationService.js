@@ -11,6 +11,8 @@
  * 7. Cooking time and difficulty
  */
 
+import { personalizationEngine } from './personalizationEngine';
+
 export const fitnessRecommendationService = {
   /**
    * Filter and score recipes based on full fitness and diet profile
@@ -38,40 +40,8 @@ export const fitnessRecommendationService = {
     const nutritionPriorities = profile.nutritionPriorities || [];
     const favoriteCuisines = (profile.favoriteCuisines || []).map(c => c.toLowerCase());
 
-    // 1. Hard Filter: Allergies, Dietary Restrictions, Dislikes
-    const safeRecipes = recipes.filter(recipe => {
-      const titleLower = (recipe.title || '').toLowerCase();
-      const descLower = (recipe.description || '').toLowerCase();
-      const ingredientsLower = (recipe.ingredients || []).map(i => (i.item || '').toLowerCase()).join(' ');
-      const fullText = `${titleLower} ${descLower} ${ingredientsLower}`;
-
-      // 1. Allergies: MUST NOT CONTAIN ANY ALLERGEN
-      for (const allergy of allergies) {
-        if (allergy && (fullText.includes(allergy) || (allergy === 'dairy' && (fullText.includes('milk') || fullText.includes('paneer') || fullText.includes('cheese') || fullText.includes('butter'))))) {
-          return false;
-        }
-      }
-
-      // 2. Dietary restrictions: Veg / Non-Veg
-      const recipeDiet = (recipe.dietary || '').toLowerCase();
-      const isRecipeNonVeg = recipeDiet.includes('non-veg') || fullText.includes('chicken') || fullText.includes('mutton') || fullText.includes('fish') || fullText.includes('prawn') || fullText.includes('egg');
-      const isUserNonVeg = dietChoice.includes('non-veg') || dietChoice.includes('chicken') || dietChoice.includes('fish') || dietChoice.includes('pescatarian');
-
-      if (isUserNonVeg) {
-        if (!isRecipeNonVeg) return false;
-      } else if (['vegetarian', 'vegan', 'jain', 'swaminarayan', 'pure veg', 'veg'].some(v => dietChoice.includes(v))) {
-        if (isRecipeNonVeg) return false;
-      }
-
-      // 3. Dislikes: Filter out disliked ingredients
-      for (const dislike of dislikes) {
-        if (dislike && fullText.includes(dislike)) {
-          return false;
-        }
-      }
-
-      return true;
-    });
+    // 1. Hard Filter via centralized personalizationEngine (allergies, hidden sauces/broths, dietary restrictions, dislikes)
+    const safeRecipes = recipes.filter(recipe => personalizationEngine.evaluateRecipeSafety(recipe, profile).isSafe);
 
     // 2. Score remaining safe recipes based on Fitness Goals & Nutrition Preferences
     const scoredRecipes = safeRecipes.map(recipe => {

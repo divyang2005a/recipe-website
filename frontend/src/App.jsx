@@ -47,7 +47,7 @@ export default function App() {
     setSearchQuery
   } = useRecipes();
 
-  const { currentView } = useProfile();
+  const { currentView, navigateToHome, navigateToProfile } = useProfile();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
@@ -65,8 +65,36 @@ export default function App() {
         {/* Profile Completion Banner (shows on home if profile incomplete) */}
         {currentView === 'home' && <ProfileCompletionBanner />}
 
-        {/* Conditionally Render Dedicated Full Profile Page OR Home Recipe Feed */}
-        {currentView === 'profile' ? (
+        {/* Conditionally Render Not Found, Dedicated Full Profile Page, OR Home Recipe Feed */}
+        {currentView === 'not-found' ? (
+          <main className="flex-grow flex items-center justify-center px-4 py-20">
+            <div className="max-w-md w-full rounded-2xl border border-[#7B9DA5]/30 bg-white dark:bg-[#092433] p-8 text-center shadow-lg">
+              <p className="text-xs font-extrabold uppercase tracking-widest text-[#EAA52C]">404 — Page Not Found</p>
+              <h1 className="mt-2 text-2xl font-extrabold text-[#041A26] dark:text-white">
+                This page doesn&apos;t exist
+              </h1>
+              <p className="mt-2 text-sm text-[#4A6B78] dark:text-[#C2D4D3]">
+                The route you entered is not available in NutriNest. Return home or jump to your profile dashboard.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigateToHome('/')}
+                  className="rounded-xl bg-[#EAA52C] px-5 py-2.5 text-xs font-bold text-[#041A26] transition-opacity hover:opacity-90"
+                >
+                  Back to Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateToProfile('profile')}
+                  className="rounded-xl border border-[#7B9DA5]/40 px-5 py-2.5 text-xs font-bold text-[#041A26] dark:text-white transition-opacity hover:opacity-80"
+                >
+                  Open Profile
+                </button>
+              </div>
+            </div>
+          </main>
+        ) : currentView === 'profile' ? (
           <main className="flex-grow">
             <ProfilePage />
           </main>

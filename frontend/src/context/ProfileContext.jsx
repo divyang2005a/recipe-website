@@ -51,13 +51,18 @@ function normalizeTab(tab) {
   return VALID_TABS.has(mapped) ? mapped : 'profile';
 }
 
+const HOME_PATHS = new Set(['/', '/home', '/recipes', '/index.html']);
+
 function parseLocation() {
   if (typeof window === 'undefined') return { view: 'home', tab: 'profile' };
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (HOME_PATHS.has(path)) {
+    return { view: 'home', tab: 'profile' };
+  }
   if (PATH_TO_TAB[path]) {
     return { view: 'profile', tab: PATH_TO_TAB[path] };
   }
-  return { view: 'home', tab: 'profile' };
+  return { view: 'not-found', tab: 'profile' };
 }
 
 function calcCompletion(profile) {

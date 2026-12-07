@@ -601,5 +601,21 @@ export const personalizationEngine = {
         return { ...r, matchScore: score };
       })
       .sort((a, b) => b.matchScore - a.matchScore);
+  },
+
+  /**
+   * Generates homepage personalized sections for PersonalizedFeed.jsx
+   */
+  getHomepageSections(recipes = [], profile = {}) {
+    const ranked = this.rankRecipesForUser(recipes, profile);
+    const highProtein = ranked.filter((r) => {
+      const p = Number(r.nutrition?.protein_g || parseInt(r.protein) || 0);
+      const t = (r.title || '').toLowerCase();
+      return p >= 18 || t.includes('protein') || t.includes('chicken') || t.includes('paneer') || t.includes('dal') || t.includes('egg') || t.includes('tofu');
+    });
+    return {
+      topPicks: ranked.slice(0, 6),
+      highProtein: highProtein.slice(0, 6)
+    };
   }
 };

@@ -150,6 +150,12 @@ export default function RecipeDetailModal() {
     return () => { isMounted = false; };
   }, [selectedRecipe?.id, selectedRecipe?.title]);
 
+  // Unified Ingredient-Based Nutrition Calculation (must run before early return to satisfy Rules of Hooks)
+  const calcNutrition = useMemo(
+    () => (selectedRecipe ? calorieCalculatorService.calculateRecipeNutrition(selectedRecipe, servings) : null),
+    [selectedRecipe, servings]
+  );
+
   if (!selectedRecipe) return null;
 
   const favorited = isFavorite(selectedRecipe.id);
@@ -291,12 +297,6 @@ export default function RecipeDetailModal() {
     subtleBg: '#C2D4D3',
     divider: '#C2D4D3'
   };
-
-  // Unified Ingredient-Based Nutrition Calculation
-  const calcNutrition = useMemo(
-    () => calorieCalculatorService.calculateRecipeNutrition(selectedRecipe, servings),
-    [selectedRecipe, servings]
-  );
 
   const baseNutrition = {
     calories: calcNutrition?.perServing?.calories ?? selectedRecipe?.calories ?? 0,

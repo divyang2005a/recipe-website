@@ -323,7 +323,7 @@ export default function Navbar({ onOpenSidebar }) {
           {/* Brand Logo */}
           <div
             className="flex items-center gap-2 cursor-pointer group min-w-0 shrink-0"
-            onClick={navigateToHome}
+            onClick={() => navigateToHome('/')}
             title="Go to Home Recipes"
           >
             <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-[#EAA52C] flex items-center justify-center text-[#041A26] shadow-sm shrink-0">

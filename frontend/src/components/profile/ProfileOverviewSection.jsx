@@ -571,7 +571,8 @@ export default function ProfileOverviewSection({ ctx }) {
                         </h4>
                       </div>
                       <button
-                        onClick={navigateToHome}
+                        type="button"
+                        onClick={() => navigateToHome('/')}
                         className="text-xs font-bold"
                         style={{ color: colors.primary }}
                       >

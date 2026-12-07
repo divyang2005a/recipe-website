@@ -34,7 +34,7 @@ export default function Footer() {
     {
       title: 'Explore',
       links: [
-        { label: 'Home', onClick: navigateToHome },
+        { label: 'Home', onClick: () => navigateToHome('/') },
         { label: 'Discover Recipes', onClick: scrollToRecipes },
         { label: 'Nutrition', onClick: () => navigateToProfile('diary') },
         { label: 'Fitness & Workouts', onClick: () => navigateToProfile('workout') },
@@ -52,7 +52,7 @@ export default function Footer() {
     {
       title: 'Information',
       links: [
-        { label: 'About NutriNest', onClick: navigateToHome },
+        { label: 'About NutriNest', onClick: () => navigateToHome('/') },
         { label: 'Contact Us', href: 'mailto:hello@nutrinest.com' },
         { label: 'Privacy Policy', onClick: () => navigateToProfile('settings') },
         { label: 'Terms & Conditions', onClick: () => navigateToProfile('settings') },
@@ -74,7 +74,7 @@ export default function Footer() {
 
           {/* Brand */}
           <div className="lg:col-span-2 space-y-5">
-            <button type="button" onClick={navigateToHome} className="inline-flex items-center gap-3 group text-left">
+            <button type="button" onClick={() => navigateToHome('/')} className="inline-flex items-center gap-3 group text-left">
               <div className="w-12 h-12 flex items-center justify-center bg-[#EAA52C] text-[#EDF3F3]">
                 <ChefHat size={25} />
               </div>
@@ -190,7 +190,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="border-t border-[#C2D4D3]/20 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
 
-          <button type="button" onClick={navigateToHome} className="font-serif text-2xl font-bold">
+          <button type="button" onClick={() => navigateToHome('/')} className="font-serif text-2xl font-bold">
             Nutri<span className="text-[#EAA52C]">Nest</span>
           </button>
 

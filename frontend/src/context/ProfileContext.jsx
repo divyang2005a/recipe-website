@@ -126,19 +126,22 @@ export function ProfileProvider({ children }) {
   };
 
   const pushRoute = (path) => {
+    if (typeof path !== 'string' || !path.startsWith('/')) return;
     if (typeof window !== 'undefined' && window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
   };
 
   const navigateToHome = useCallback((path = '/') => {
-    pushRoute(path);
+    const safePath = typeof path === 'string' && path.startsWith('/') ? path : '/';
+    pushRoute(safePath);
     setCurrentView('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const navigateToProfile = useCallback((tab = null) => {
-    const nextTab = tab ? normalizeTab(tab) : activeProfileTab;
+    const safeTab = typeof tab === 'string' ? tab : null;
+    const nextTab = safeTab ? normalizeTab(safeTab) : activeProfileTab;
     setActiveProfileTabState(nextTab);
     setCurrentView('profile');
     pushRoute(TAB_TO_PATH[nextTab] || '/profile');

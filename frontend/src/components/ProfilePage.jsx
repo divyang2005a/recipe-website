@@ -1155,7 +1155,8 @@ export default function ProfilePage() {
         {/* Top Breadcrumb & Back action */}
         <div className="flex items-center justify-between gap-3 pb-4 mb-6 border-b" style={{ borderColor: colors.cardBorder }}>
           <button
-            onClick={navigateToHome}
+            type="button"
+            onClick={() => navigateToHome('/')}
             className="flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl border transition-colors bg-[#EAA52C] hover:bg-[#7B9DA5] border-[#EAA52C] text-white shadow-sm"
           >
             <ArrowLeft className="w-4 h-4" />

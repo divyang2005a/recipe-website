@@ -664,7 +664,6 @@ export default function ProfilePage() {
     setBudgetConfig(groceryPantryService.getBudgetConfig(user.uid));
     setWaterData(foodDiaryService.getWaterIntake(user.uid));
     setFoodDiaryEntries(foodDiaryService.getFoodDiary(user.uid));
-    setScanHistory(advancedFeaturesService.getScanHistory(user.uid));
     setNotifPrefs(advancedFeaturesService.getNotificationPrefs(user.uid));
     setWearableState(advancedFeaturesService.getWearableState(user.uid));
 
@@ -719,7 +718,6 @@ export default function ProfilePage() {
         const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         try { localStorage.setItem(`user_food_diary_${user.uid}_${today}`, JSON.stringify(cloud.foodDiary.entries)); } catch (_) {}
       }
-      if (Array.isArray(cloud.foodScans?.history)) setScanHistory(cloud.foodScans.history);
       if (cloud.notifications?.mealReminders !== undefined) setNotifPrefs(cloud.notifications);
       if (cloud.wearables?.supportedPlatforms) setWearableState(cloud.wearables);
       if (cloud.aiWorkouts?.routine) setCustomAiRoutine(cloud.aiWorkouts.routine);
